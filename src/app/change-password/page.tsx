@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
@@ -12,11 +13,19 @@ import { useRouter } from "next/navigation";
 import ChangePasswordForm from "@/components/auth/ChangePasswordForm";
 
 export default function ChangePasswordPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
-  if (!user) {
-    router.push("/login");
+  // Redirect in an effect (not during render - that broke prerendering with
+  // "location is not defined"), and only once AuthContext has read localStorage,
+  // so refreshing this page while signed in doesn't bounce to /login.
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push("/login");
+    }
+  }, [loading, user, router]);
+
+  if (loading || !user) {
     return null;
   }
 

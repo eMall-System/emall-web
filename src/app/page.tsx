@@ -2,7 +2,7 @@
 
 import { useAuth } from '@/contexts/AuthContext';
 import LoginPage from '@/components/auth/LoginPage';
-import PendingApprovalsDashboard from '@/components/admin/PendingApprovalsDashboard';
+import AdminDashboard from '@/components/admin/AdminDashboard';
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -19,5 +19,5 @@ export default function Home() {
     return <LoginPage />;
   }
 
-  return <PendingApprovalsDashboard />;
+  return <AdminDashboard />;
 }

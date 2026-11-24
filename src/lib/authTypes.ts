@@ -18,15 +18,36 @@ export interface AdminLoginResponse {
 export interface PendingRetailShop {
   id: number;
   shopName: string;
+  username: string;
   email: string;
   tellphone: string;
+  shopType: string;
+  hasBranches: boolean;
+  regStatus: string;
   imageBase64?: string;
 }
 
 export interface PendingBranchShop {
   id: number;
   shopName: string;
+  username: string;
   email: string;
   tellphone: string;
+  regStatus: string;
+  mallName: string;
+  retailShopId: number;
+  retailShopName: string;
   imageBase64?: string;
 }
+
+// A document uploaded at registration (CIPC / Lease Agreement) or by a deliverer
+// (ID / Licence / Ownership). content is base64, or null if the file is missing.
+export interface UploadedDocument {
+  docId: number;
+  docType: string;
+  fileName: string;
+  contentType: string;
+  content: string | null;
+}
+
+export type ShopKind = 'retail' | 'branch';

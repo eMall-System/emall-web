@@ -1,6 +1,13 @@
 import axios, { AxiosError } from 'axios';
 import axiosRetry from 'axios-retry';
-import { AuthResponse, AdminLoginResponse, PendingRetailShop, PendingBranchShop } from './authTypes';
+import {
+  AuthResponse,
+  AdminLoginResponse,
+  PendingRetailShop,
+  PendingBranchShop,
+  UploadedDocument,
+  ShopKind,
+} from './authTypes';
 
 // Turns a failed request into a message worth showing the user directly,
 // instead of a generic "failed" toast. Handles the two shapes the backend
@@ -52,6 +59,33 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// An expired or rejected token (tokens last 30 minutes) would otherwise leave the
+// dashboard showing "Failed to fetch..." errors forever, because AuthContext trusts
+// whatever is in localStorage. On a 401, drop the session and go back to login.
+// Admin login/change-password are excluded: a wrong password there is a normal
+// form error, not an expired session.
+let redirectingToLogin = false;
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url: string = error?.config?.url ?? '';
+    const isAuthCall = url.includes('/api/Authentication/Admin');
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      !isAuthCall &&
+      typeof window !== 'undefined' &&
+      !redirectingToLogin
+    ) {
+      redirectingToLogin = true; // several requests usually fail at once; redirect only once
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login?expired=1';
+    }
+    return Promise.reject(error);
+  }
+);
+
 export const authAPI = {
   adminLogin: async (username: string, password: string): Promise<AdminLoginResponse> => {
     try {
@@ -80,8 +114,12 @@ export const authAPI = {
       return (response.data as any[]).map((s) => ({
         id: s.dto.rShop_ID,
         shopName: s.dto.shopName,
+        username: s.dto.username,
         email: s.dto.email,
         tellphone: s.dto.tellphone,
+        shopType: s.dto.shopType || '',
+        hasBranches: !!s.dto.hasBranches,
+        regStatus: s.dto.regStatus || 'Pending',
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -96,8 +134,13 @@ export const authAPI = {
       return (response.data as any[]).map((s) => ({
         id: s.dto.shopId,
         shopName: s.dto.shopName,
+        username: s.dto.username,
         email: s.dto.email,
         tellphone: s.dto.tellphone,
+        regStatus: s.dto.regStatus || 'Pending',
+        mallName: s.dto.mallName || '',
+        retailShopId: s.dto.rShop_ID,
+        retailShopName: s.dto.retailShopName || '',
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -138,6 +181,28 @@ export const authAPI = {
       return response.data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, 'Failed to reject branch'));
+    }
+  },
+
+  // r = retail shop id, b = branch id; the backend takes exactly one.
+  getShopRegistrationDocs: async (kind: ShopKind, id: number): Promise<UploadedDocument[]> => {
+    try {
+      const params = kind === 'retail' ? { r: id } : { b: id };
+      const response = await api.get('/api/Shop/GetShopRegistrationDocs', { params });
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, 'Failed to load registration documents'));
+    }
+  },
+
+  // Emails the applicant; the registration stays Pending.
+  requestMoreInfo: async (kind: ShopKind, id: number, message: string): Promise<AuthResponse> => {
+    try {
+      const params = kind === 'retail' ? { r: id } : { b: id };
+      const response = await api.put('/api/Authentication/RequestMoreInfoRetailBranchShop', { message }, { params });
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, 'Failed to send request for more information'));
     }
   },
 };

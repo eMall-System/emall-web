@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authAPI } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,16 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
+
+  // Set by the 401 interceptor in lib/api.ts. Read from window rather than
+  // useSearchParams so the page doesn't need a Suspense boundary to prerender.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('expired') === '1') {
+      toast.info('Your session has expired. Please log in again.');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
 
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
