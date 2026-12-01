@@ -111,7 +111,7 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
           { label: 'Username', value: shop.username },
           { label: 'Email', value: shop.email },
           { label: 'Phone', value: shop.tellphone || 'N/A' },
-          { label: 'Retail shop', value: shop.retailShopName || `#${shop.retailShopId}` },
+          { label: 'Retail shop', value: shop.retailShopName || (shop.retailShopId ? `#${shop.retailShopId}` : 'N/A') },
           { label: 'Mall', value: shop.mallName || 'N/A' },
         ];
 

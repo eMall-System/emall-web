@@ -35,8 +35,13 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+// Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
+// in .env.local (gitignored), so a push can never ship a localhost URL.
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net';
+
 const api = axios.create({
-  baseURL: 'http://localhost:5150',
+  baseURL: BASE_URL,
   timeout: 30000,
 });
 
@@ -90,7 +95,6 @@ export const authAPI = {
   adminLogin: async (username: string, password: string): Promise<AdminLoginResponse> => {
     try {
       const response = await api.post('/api/Authentication/AdminLogin', { username, password });
-      console.log('[authAPI.adminLogin] Response:', JSON.stringify(response.data, null, 2));
       return response.data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, 'Login failed'));
@@ -100,7 +104,6 @@ export const authAPI = {
   adminChangePassword: async (username: string, currPass: string, newPass: string): Promise<AuthResponse> => {
     try {
       const response = await api.put('/api/Authentication/AdminChangePassword', { username, currPass, newPass });
-      console.log('[authAPI.adminChangePassword] Response:', JSON.stringify(response.data, null, 2));
       return response.data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, 'Failed to update password.'));
@@ -110,7 +113,6 @@ export const authAPI = {
   getPendingRetailShops: async (): Promise<PendingRetailShop[]> => {
     try {
       const response = await api.get('/api/Shop/GetPendingRetailShops');
-      console.log('[authAPI.getPendingRetailShops] Response:', JSON.stringify(response.data, null, 2));
       return (response.data as any[]).map((s) => ({
         id: s.dto.rShop_ID,
         shopName: s.dto.shopName,
@@ -130,7 +132,6 @@ export const authAPI = {
   getPendingBranchShops: async (): Promise<PendingBranchShop[]> => {
     try {
       const response = await api.get('/api/Shop/GetPendingBranchShops');
-      console.log('[authAPI.getPendingBranchShops] Response:', JSON.stringify(response.data, null, 2));
       return (response.data as any[]).map((s) => ({
         id: s.dto.shopId,
         shopName: s.dto.shopName,
