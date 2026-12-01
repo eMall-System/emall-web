@@ -1,59 +1,23 @@
-// "use client";
-
-// import { useEffect } from "react";
-// import { useRouter } from "next/navigation";
-
-// export default function Home() {
-//   const router = useRouter();
-
-//   useEffect(() => {
-//     router.replace("/login");
-//   }, [router]);
-
-//   return (
-//     <div className="flex items-center justify-center min-h-screen">
-//       <div className="text-center">
-//         <div className="text-green-600 text-lg">Redirecting to login...</div>
-//       </div>
-//     </div>
-//   );
-// }
-
 "use client";
 
-import { useAuth } from "@/contexts/AuthContext";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import LoginPage from "./login/page";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { homeFor } from "@/components/RoleGuard";
 
+/** Routes by the role in the stored token: Branch → /branch, Packager → /packager, else /login. */
 export default function Home() {
-  const { user, isLoading } = useAuth();
+  const { session, ready } = useAuth();
   const router = useRouter();
-  const [minLoading, setMinLoading] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setMinLoading(false);
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, []);
+    if (ready) router.replace(session ? homeFor(session.role) : "/login");
+  }, [ready, session, router]);
 
-  if (isLoading || minLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-       
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <LoginPage />;
-  }
-
-  if (user.type === "Packager") {
-    router.push("/dashboard");
-    return null;
-  }
-
-  return <LoginPage />;
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <Loader2 className="h-8 w-8 animate-spin text-green-600" />
+    </div>
+  );
 }

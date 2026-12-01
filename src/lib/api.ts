@@ -1,1173 +1,264 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import axiosRetry from "axios-retry";
-import {
-  AuthResponse,
-  RegisterManagerData,
-  Shop,
-  Mall,
-  UserResponse,
-  Product,
-  OrderForPackager,
-} from "./authTypes";
+import { readSession, writeSession } from "./session";
+import type {
+  ApiResponse,
+  BranchLoginResponse,
+  BranchProduct,
+  BranchProductInput,
+  NewPackager,
+  Order,
+  Packager,
+  RetailProduct,
+  ShopDetails,
+  ShopTime,
+  UserLoginResponse,
+} from "./types";
 
-// Define an ErrorResponse type for backend error responses
-interface ErrorResponse {
-  message?: string;
-  [key: string]: unknown; // Allow other properties
-}
+// Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
+// in .env.local (gitignored), so a push can never ship a localhost URL.
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net";
 
-const api = axios.create({
-  baseURL: "https://emallbase-hkfnhzc7dyfdcpde.southafricanorth-01.azurewebsites.net",
-  timeout: 30000,
-});
+const api = axios.create({ baseURL: BASE_URL, timeout: 30000 });
 
+// Only GETs are retried: retrying a POST/PUT after a 5xx could add a product or start packing twice.
 axiosRetry(api, {
-  retries: 3,
-  retryDelay: (retryCount) => retryCount * 1000,
-  retryCondition: (error) => {
-    return (
-      axios.isAxiosError(error) &&
-      (!error.response ||
-        error.code === "ECONNABORTED" ||
-        error.response.status >= 500)
-    );
-  },
+  retries: 2,
+  retryDelay: (n) => n * 1000,
+  retryCondition: (error) =>
+    error.config?.method === "get" &&
+    (!error.response || error.code === "ECONNABORTED" || error.response.status >= 500),
 });
 
 api.interceptors.request.use((config) => {
-  if (config.url?.includes("/api/Authentication/LoginManager")) {
-    console.log(
-      `[axios.interceptor] Skipping Authorization header for ${config.url}`
-    );
-    return config;
-  }
-  const token = localStorage.getItem("token");
-  if (token) {
-    console.log(
-      `[axios.interceptor] Adding Authorization header with token: ${token.slice(
-        0,
-        20
-      )}...`
-    );
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  const token = readSession()?.token;
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-export const authAPI = {
-  login: async (
-    email: string,
-    password: string,
-    endpoint: string = "/api/Authentication/LoginManager"
-  ): Promise<AuthResponse> => {
-    try {
-      console.log(
-        `[authAPI.login] Sending request to ${endpoint} with email: ${email}`
-      );
-      const response = await api.post(endpoint, { email, password });
-      console.log(
-        `[authAPI.login] Response from ${endpoint}:`,
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode,
-        message: response.data.message,
-        token: response.data.token,
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error(`[authAPI.login] Error calling ${endpoint}:`, {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-        config: axiosError.config
-          ? JSON.stringify(
-              {
-                url: axiosError.config.url,
-                method: axiosError.config.method,
-                headers: axiosError.config.headers,
-                data: axiosError.config.data,
-              },
-              null,
-              2
-            )
-          : null,
-        stack: axiosError.stack,
-        cause: axiosError.cause
-          ? JSON.stringify(axiosError.cause, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          axiosError.message ||
-          "Login failed"
-      );
-    }
-  },
+// ── Token refresh ────────────────────────────────────────────────────────────────────────────
+// The backend rotates refresh tokens and treats a reused one as stolen (it ends the session).
+// So only one refresh may run at a time, across every open tab: a Web Lock serialises them,
+// and whoever gets the lock second sees the already-rotated token and skips its own refresh.
 
-  getUserById: async (id: number): Promise<UserResponse> => {
-    try {
-      const token = localStorage.getItem("token");
-      console.log(
-        `[authAPI.getUserById] Fetching user ${id} with token: ${
-          token ? token.slice(0, 20) + "..." : "missing"
-        }`
-      );
-      const response = await api.get(
-        `/api/UserManagement/getUserByUsrID?id=${id}`
-      );
-      console.log(
-        "[authAPI.getUserById] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getUserById] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-        config: axiosError.config
-          ? JSON.stringify(
-              {
-                url: axiosError.config.url,
-                method: axiosError.config.method,
-                headers: axiosError.config.headers,
-              },
-              null,
-              2
-            )
-          : null,
-        stack: axiosError.stack,
-        cause: axiosError.cause
-          ? JSON.stringify(axiosError.cause, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch user"
-      );
-    }
-  },
+let refreshing: Promise<string | null> | null = null;
 
-  getShopIdByPacID: async (pacID: number): Promise<number | null> => {
+async function refreshAccessToken(staleToken: string): Promise<string | null> {
+  const run = async () => {
+    const current = readSession();
+    if (!current) return null;
+    if (current.token !== staleToken) return current.token; // another tab already refreshed
+
     try {
-      const response = await api.get(
-        `/api/PackageManegament/GetShopIdByPacID?pacID=${pacID}`
-      );
-      console.log(
-        "[authAPI.getShopIdByPacID] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data || null;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError;
-      console.error("[authAPI.getShopIdByPacID] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
+      const { data } = await axios.post<ApiResponse>(`${BASE_URL}/api/Authentication/RefreshToken`, {
+        refreshToken: current.refreshToken,
       });
+      if (data.statusCode !== 200 || !data.token || !data.refreshToken) throw new Error();
+      writeSession({ ...current, token: data.token, refreshToken: data.refreshToken });
+      return data.token;
+    } catch {
+      writeSession(null);
       return null;
     }
-  },
+  };
 
-  initiatePack: async (oID: number, pID: number): Promise<AuthResponse> => {
+  refreshing ??= (async () =>
+    typeof navigator !== "undefined" && navigator.locks ? await navigator.locks.request("emall-token-refresh", run) : await run())().finally(() => {
+    refreshing = null;
+  });
+
+  return refreshing;
+}
+
+api.interceptors.response.use(undefined, async (error: AxiosError) => {
+  const config = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
+  const sentToken = config?.headers?.Authorization?.toString().replace(/^Bearer /, "");
+
+  if (error.response?.status === 401 && config && !config._retried && sentToken && !config.url?.includes("/Authentication/")) {
+    config._retried = true;
+    const fresh = await refreshAccessToken(sentToken);
+    if (fresh) {
+      config.headers.Authorization = `Bearer ${fresh}`;
+      return api(config);
+    }
+  }
+  return Promise.reject(error);
+});
+
+// ── Error handling ───────────────────────────────────────────────────────────────────────────
+// Many endpoints answer HTTP 200 with a body like { statusCode: 400, message }, others answer a
+// real 4xx with the same body. Both become an ApiError carrying the server's message.
+
+export class ApiError extends Error {
+  constructor(message: string, public status?: number) {
+    super(message);
+  }
+}
+
+function toApiError(error: unknown, fallback: string): ApiError {
+  if (error instanceof ApiError) return error;
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const body = error.response?.data as { message?: string; Message?: string } | string | undefined;
+    const msg = typeof body === "string" ? body : (body?.message ?? body?.Message);
+    if (status === 429) return new ApiError(msg || "Too many attempts. Please wait a minute and try again.", 429);
+    if (status === 401) return new ApiError("Your session has expired. Please log in again.", 401);
+    if (status === 403) return new ApiError(msg || "You do not have access to this.", 403);
+    if (!error.response) return new ApiError("Can't reach the server. Check your connection and try again.");
+    return new ApiError(msg || fallback, status);
+  }
+  return new ApiError(fallback);
+}
+
+async function call<T>(request: Promise<{ data: T }>, fallback: string): Promise<T> {
+  try {
+    const { data } = await request;
+    const code = (data as { statusCode?: number } | null)?.statusCode;
+    if (typeof code === "number" && code >= 400) {
+      throw new ApiError((data as { message?: string }).message || fallback, code);
+    }
+    return data;
+  } catch (e) {
+    throw toApiError(e, fallback);
+  }
+}
+
+const list = <T>(data: T[] | null | undefined) => (Array.isArray(data) ? data : []);
+
+// ── Authentication ───────────────────────────────────────────────────────────────────────────
+
+export const authAPI = {
+  /** Packager login (username starts with "eP"). One step, no OTP. */
+  packagerLogin: (username: string, password: string) =>
+    call(api.post<UserLoginResponse>("/api/Authentication/UserLogin", { emailorphone: username, password }), "Login failed."),
+
+  /** Branch login step 1: password. A 202 means an OTP was emailed; the returned token is OTP-only. */
+  branchLogin: (username: string, password: string) =>
+    call(api.post<ApiResponse>("/api/Authentication/RetailBranchLogin", { username, password }), "Login failed."),
+
+  /** Branch login step 2: OTP. Returns the real session. (Sent in the body to keep codes out of URLs/logs.) */
+  verifyBranchOtp: (username: string, otp: string) =>
+    call(api.post<BranchLoginResponse>("/api/Authentication/VerifyRetailBranchOtp", { username, otp }), "OTP verification failed."),
+
+  changeBranchPassword: (username: string, currPass: string, newPass: string) =>
+    call(api.put<ApiResponse>("/api/Authentication/ChangeRetailBranchPassword", { username, currPass, newPass }), "Could not change password."),
+
+  forgotBranchPassword: (username: string) =>
+    call(api.post<ApiResponse>("/api/Authentication/ForgotRetailBranchPass", null, { params: { username } }), "Could not send reset code."),
+
+  resetBranchPassword: (username: string, otp: string, newPass: string) =>
+    call(api.put<ApiResponse>("/api/Authentication/SaveNewRetailBranchPass", { username, otp, newPass }), "Could not reset password."),
+
+  /** Packagers change/reset by email or phone (the backend looks them up as users, not by eP username). */
+  changePackagerPassword: (emailorphone: string, currPass: string, newPass: string) =>
+    call(api.put<ApiResponse>("/api/Authentication/ChangeUserPassword", { emailorphone, currPass, newPass }), "Could not change password."),
+
+  forgotPackagerPassword: (emailorphone: string) =>
+    call(api.post<ApiResponse>("/api/Authentication/ForgotUserPass", null, { params: { emailorphone } }), "Could not send reset code."),
+
+  resetPackagerPassword: (emailorphone: string, otp: string, newPass: string) =>
+    call(api.put<ApiResponse>("/api/Authentication/SaveNewUserPass", { emailorphone, otp, newPass }), "Could not reset password."),
+
+  /** Revokes the refresh token server-side. Best effort: local sign-out happens regardless. */
+  logout: async (refreshToken: string) => {
     try {
-      const response = await api.put(
-        `/api/PackageManegament/InitiatePack/${oID}/${pID}`
-      );
-      console.log(
-        "[authAPI.initiatePack] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Pack initiated successfully",
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.initiatePack] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to initiate pack"
-      );
+      await api.post("/api/Authentication/Logout", { refreshToken });
+    } catch {
+      /* ignore */
     }
   },
+};
 
-  packProduct: async (oID: number, cartId: number): Promise<AuthResponse> => {
-    try {
-      const response = await api.put(
-        `/api/PackageManegament/PackProduct/${oID}/${cartId}`
-      );
-      console.log(
-        "[authAPI.packProduct] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Product packed successfully",
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.packProduct] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to pack product"
-      );
-    }
-  },
+// ── Shop (branch profile + trading hours) ────────────────────────────────────────────────────
 
-  packagingComplete: async (
-    oID: number,
-    pacID: number
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await api.put(
-        `/api/PackageManegament/PackagingComplete/${oID}/${pacID}`
-      );
-      console.log(
-        "[authAPI.packagingComplete] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Packaging completed successfully",
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.packagingComplete] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to complete packaging"
-      );
-    }
-  },
-  getCollectedOrders: async (shopID: number) => {
-    const token = localStorage.getItem("token");
-    const response = await api.get(
-      `api/PackageManegament/GetCollectedOrders?shopID=${shopID}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
+export const shopAPI = {
+  getShop: (shopId: number) => call(api.get<ShopDetails>(`/api/Shop/GetShopByID/${shopId}`), "Could not load shop."),
+
+  /** The shop's packagers, active and inactive (branch/retail accounts only). */
+  getPackagers: async (shopId: number) =>
+    list(await call(api.get<Packager[]>("/api/UserManagement/GetPackagers", { params: { shopID: shopId } }), "Could not load packagers.")),
+
+  /** Creates a packager for this shop. Their eP… username and the password are emailed to them. */
+  addPackager: (shopId: number, p: NewPackager) =>
+    call(
+      api.post<ApiResponse>("/api/Authentication/UserRegister", { ...p, type: "Packager" }, { params: { id: shopId } }),
+      "Could not add the packager.",
+    ),
+
+  /** Deactivating signs the packager out everywhere and blocks login; reactivating restores it. */
+  setPackagerActive: (pacID: number, active: boolean) =>
+    call(api.put<ApiResponse>(`/api/UserManagement/SetPackagerActive/${pacID}`, null, { params: { active } }), "Could not update the packager."),
+
+  /** Replaces all of the shop's trading hours. */
+  updateShopTimes: (shopId: number, times: Omit<ShopTime, "id">[]) =>
+    call(api.put<ApiResponse>("/api/Shop/UpdateShopTimes", times, { params: { shopid: shopId } }), "Could not save trading hours."),
+};
+
+// ── Branch products ──────────────────────────────────────────────────────────────────────────
+
+function productForm(p: BranchProductInput) {
+  const fd = new FormData();
+  fd.append("RProd_ID", String(p.rProdId));
+  fd.append("ShopId", String(p.shopId));
+  fd.append("Quantity", String(p.quantity));
+  if (p.price != null) fd.append("Price", String(p.price));
+  // Always send both discounts: on add, an omitted one falls back to the retailer's discount.
+  fd.append("DiscPerc", String(p.discPerc ?? 0));
+  fd.append("DiscAmount", String(p.discAmount ?? 0));
+  if (p.variants.length) {
+    fd.append(
+      "varientsJson",
+      JSON.stringify(p.variants.map((v) => ({ Id: v.id, Size: v.size, ColorId: v.colorId, Quantity: v.quantity }))),
     );
-    return response.data;
-  },
+  }
+  return fd;
+}
 
-  getShopOrders: async (shopID: number): Promise<OrderForPackager[]> => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        throw new Error("No authentication token found.");
-      }
-      console.log(
-        `[authAPI.getShopOrders] Fetching orders for shopID: ${shopID} with token: ${token.slice(
-          0,
-          20
-        )}...`
-      );
-      const response = await api.get(
-        `/api/PackageManegament/GetShopOrders?shopID=${shopID}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      console.log(
-        "[authAPI.getShopOrders] Raw axios response:",
-        JSON.stringify(response, null, 2)
-      );
-      console.log(
-        "[authAPI.getShopOrders] Response.data:",
-        JSON.stringify(response.data, null, 2)
-      );
+export const productAPI = {
+  getBranchProducts: async (shopId: number) =>
+    list(await call(api.get<BranchProduct[]>(`/api/Products/GetBProductsByShopID/${shopId}`), "Could not load products.")).filter(
+      (p) => p.dto,
+    ),
 
-      // Ensure response.data is an array
-      const data = Array.isArray(response.data) ? response.data : [];
+  /** The parent retail shop's catalogue: the products a branch can stock. */
+  getRetailCatalogue: async (rShopId: number) =>
+    list(await call(api.get<RetailProduct[]>(`/api/Products/GetRProductsByRShopID/${rShopId}`), "Could not load the catalogue.")).filter(
+      (p) => p.dto,
+    ),
 
-      // Map response to OrderForPackager type
-      const orders: OrderForPackager[] = data.map((o: unknown) => ({
-        orderID: (o as any).order_ID || 0,
-        orderType: (o as any).order_Type || "Unknown",
-        orderDate: (o as any).order_Date || new Date().toISOString(),
-        orderPrice: (o as any).order_Price != null ? (o as any).order_Price : null,
-        orderStatus: (o as any).order_Status || "Unknown",
-        packagingStatus: (o as any).packaging_Status || "Not Started",
-        packagerId: (o as any).packagerId,
-        carts: Array.isArray((o as any).carts)
-          ? (o as any).carts.map((c: unknown) => ({
-              cartID: (c as any).cartID || 0,
-              product: {
-                dto: {
-                  id: (c as any).product?.dto?.prod_ID || 0,
-                  prod_Name: (c as any).product?.dto?.prod_Name || "Unknown",
-                  prod_Desc: (c as any).product?.dto?.prod_Desc || "",
-                  prod_Categ: (c as any).product?.dto?.prod_Categ || "Unknown",
-                  prod_Subcateg: (c as any).product?.dto?.prod_Subcateg || "",
-                  price: (c as any).product?.dto?.price || 0,
-                  prod_Weight: (c as any).product?.dto?.prod_Weight || "",
-                  quantity: (c as any).product?.dto?.quantity || 0,
-                  shopId: shopID,
-                  imageUrl: (c as any).product?.imageBase64
-                    ? `data:image/jpeg;base64,${(c as any).product.imageBase64}`
-                    : (c as any).product?.dto?.prod_Image || "",
-                  type: (c as any).product?.dto?.prod_Categ || "General",
-                  variants: Array.isArray((c as any).product?.dto?.variants)
-                    ? (c as any).product.dto.variants
-                    : undefined,
-                },
-                imageBase64: (c as any).product?.imageBase64 || "",
-              },
-              quantity: (c as any).quantity || 0,
-            }))
-          : [],
-      }));
+  add: (p: BranchProductInput) => call(api.post<ApiResponse>("/api/Products/AddBProduct", productForm(p)), "Could not add product."),
 
-      // Filter out invalid orders
-      const validOrders = orders.filter((order) => order.orderID !== 0);
-      if (!validOrders.length) {
-        console.warn(
-          "[authAPI.getShopOrders] No valid orders found in response:",
-          JSON.stringify(data, null, 2)
-        );
-      }
+  update: (prodId: number, p: BranchProductInput) =>
+    call(api.put<ApiResponse>(`/api/Products/UpdateBProductInfo/${prodId}`, productForm(p)), "Could not update product."),
 
-      console.log(
-        "[authAPI.getShopOrders] Mapped orders:",
-        JSON.stringify(validOrders, null, 2)
-      );
-      return validOrders;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShopOrders] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-        config: axiosError.config
-          ? JSON.stringify(
-              {
-                url: axiosError.config.url,
-                method: axiosError.config.method,
-                headers: axiosError.config.headers,
-              },
-              null,
-              2
-            )
-          : null,
-        stack: axiosError.stack,
-        cause: axiosError.cause
-          ? JSON.stringify(axiosError.cause, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch shop orders"
-      );
-    }
-  },
+  remove: (prodId: number) => call(api.delete<ApiResponse>(`/api/Products/DeleteBProduct/${prodId}`), "Could not remove product."),
+};
 
-  getShopOrdersForPackager: async (
-    shopID: number,
-    pacID: number
-  ): Promise<OrderForPackager[]> => {
-    try {
-      const response = await api.get(
-        `/api/PackageManegament/GetShopOrdersForPackager?shopID=${shopID}&pacID=${pacID}`
-      );
-      console.log(
-        "[authAPI.getShopOrdersForPackager] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data.map((o: unknown) => ({
-        id: (o as any).id,
-        orderDate: (o as any).orderDate,
-        status: (o as any).status,
-        total: (o as any).total,
-        shopId: (o as any).shopId,
-        packagerId: (o as any).packagerId,
-        items: (o as any).items || [],
-      }));
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShopOrdersForPackager] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch packager orders"
-      );
-    }
-  },
+// ── Orders & packing ─────────────────────────────────────────────────────────────────────────
 
-  getPackagedOrdersByPacID: async (
-    shopID: number,
-    pacID: number
-  ): Promise<OrderForPackager[]> => {
-    try {
-      const response = await api.get(
-        `/api/PackageManegament/GetPackagedOrdersByPacID?shopID=${shopID}&pacID=${pacID}`
-      );
-      console.log(
-        "[authAPI.getPackagedOrdersByPacID] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data.map((o: unknown) => ({
-        id: (o as any).id,
-        orderDate: (o as any).orderDate,
-        status: (o as any).status,
-        total: (o as any).total,
-        shopId: (o as any).shopId,
-        packagerId: (o as any).packagerId,
-        items: (o as any).items || [],
-      }));
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getPackagedOrdersByPacID] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch packaged orders"
-      );
-    }
-  },
+const PM = "/api/PackageManegament"; // (sic) — the backend controller's spelling
 
-  // REPLACE your existing collectOrder with this in api.ts
-  collectOrder: async (oID: number): Promise<AuthResponse> => {
-    try {
-      console.log(`[authAPI.collectOrder] Calling — oID: ${oID}, type: ${typeof oID}`);
-      const response = await api.get(
-        `/api/PackageManegament/CollectOrder?oID=${oID}`
-      );
-      console.log(
-        "[authAPI.collectOrder] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Order collected successfully",
-        data: response.data,
-      };
-    } catch (error: any) {
-      console.error("[authAPI.collectOrder] FULL ERROR:", {
-        name: error?.name,
-        message: error?.message,
-        code: error?.code,
-        status: error?.response?.status,
-        statusText: error?.response?.statusText,
-        responseData: error?.response?.data,
-        requestURL: error?.config?.url,
-        isAxiosError: error?.isAxiosError,
-      });
-      throw new Error(
-        error?.response?.data?.message ||
-          error?.message ||
-          "Failed to collect order"
-      );
-    }
-  },
+export const orderAPI = {
+  /** All active orders of the shop (any packaging status), with who is packing each (pacID). */
+  getShopOrders: async (shopId: number) =>
+    list(await call(api.get<Order[]>(`${PM}/GetShopOrders`, { params: { shopID: shopId } }), "Could not load orders.")),
 
-  getPackagedOrders: async (shopID: number): Promise<OrderForPackager[]> => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) throw new Error("No authentication token found.");
-  
-      console.log(`[authAPI.getPackagedOrders] Fetching for shopID: ${shopID}`);
-      const response = await api.get(
-        `/api/PackageManegament/GetPackagedOrders?shopID=${shopID}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      console.log("[authAPI.getPackagedOrders] Response:", JSON.stringify(response.data, null, 2));
-  
-      const data = Array.isArray(response.data) ? response.data : [];
-  
-      const orders: OrderForPackager[] = data.map((o: any) => ({
-        orderID: o.order_ID || 0,
-        orderType: o.order_Type || "Unknown",
-        orderDate: o.order_Date || new Date().toISOString(),
-        orderPrice: o.order_Price != null ? o.order_Price : null,
-        orderStatus: o.order_Status || "Unknown",
-        packagingStatus: o.packaging_Status || "Not Started",
-        packagerId: o.pacID,
-        carts: Array.isArray(o.carts)
-          ? o.carts.map((c: any) => ({
-              cartID: c.cartID || 0,
-              product: {
-                dto: {
-                  id: c.product?.dto?.prod_ID || 0,
-                  prod_Name: c.product?.dto?.prod_Name || "Unknown",
-                  prod_Desc: c.product?.dto?.prod_Desc || "",
-                  prod_Categ: c.product?.dto?.prod_Categ || "Unknown",
-                  prod_Subcateg: c.product?.dto?.prod_Subcateg || "",
-                  price: c.product?.dto?.price || 0,
-                  prod_Weight: c.product?.dto?.prod_Weight || "",
-                  quantity: c.product?.dto?.quantity || 0,
-                  shopId: shopID,
-                  imageUrl: c.product?.imageBase64
-                    ? `data:image/jpeg;base64,${c.product.imageBase64}`
-                    : c.product?.dto?.prod_Image || "",
-                  type: c.product?.dto?.prod_Categ || "General",
-                  variants: Array.isArray(c.product?.dto?.variants)
-                    ? c.product.dto.variants
-                    : undefined,
-                },
-                imageBase64: c.product?.imageBase64 || "",
-              },
-              quantity: c.quantity || 0,
-            }))
-          : [],
-      }));
-  
-      const validOrders = orders.filter((order) => order.orderID !== 0);
-      console.log("[authAPI.getPackagedOrders] Mapped orders:", JSON.stringify(validOrders, null, 2));
-      return validOrders;
-    } catch (error: any) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getPackagedOrders] Error:", {
-        message: axiosError.message || "Unknown error",
-        status: axiosError.response?.status,
-        data: axiosError.response?.data ? JSON.stringify(axiosError.response.data, null, 2) : null,
-      });
-      throw new Error(axiosError.response?.data?.message || "Failed to fetch packaged orders");
-    }
-  },
+  /** Packed, waiting to be collected. */
+  getPackagedOrders: async (shopId: number) =>
+    list(await call(api.get<Order[]>(`${PM}/GetPackagedOrders`, { params: { shopID: shopId } }), "Could not load packed orders.")),
 
-  changePassword: async (
-    email: string,
-    currPass: string,
-    newPass: string
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await api.post("/api/Authentication/ChangePassword", {
-        email,
-        currPass,
-        newPass,
-      });
-      console.log(
-        "[authAPI.changePassword] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.changePassword] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to change password"
-      );
-    }
-  },
+  getCollectedOrders: async (shopId: number) =>
+    list(await call(api.get<Order[]>(`${PM}/GetCollectedOrders`, { params: { shopID: shopId } }), "Could not load order history.")),
 
-  registerManager: async (data: RegisterManagerData): Promise<AuthResponse> => {
-    try {
-      const response = await api.post(
-        "/api/Authentication/RegisterManager",
-        data
-      );
-      console.log(
-        "[authAPI.registerManager] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.registerManager] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to register manager"
-      );
-    }
-  },
+  startPacking: (orderId: number, pacID: number) =>
+    call(api.put<ApiResponse>(`${PM}/InitiatePack/${orderId}/${pacID}`), "Could not start packing."),
 
-  registerPacManager: async (
-    data: RegisterManagerData & { mallManagerId: number }
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await api.post(
-        "/api/Authentication/RegisterPacManager",
-        {
-          name: data.name,
-          surname: data.surname,
-          gender: data.gender,
-          contacts: data.contacts,
-          email: data.email,
-          password: data.password,
-          type: data.type,
-          username: data.email,
-        },
-        {
-          params: { ID: data.mallManagerId },
-        }
-      );
-      console.log(
-        "[authAPI.registerPacManager] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode,
-        message: response.data.message,
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.registerPacManager] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to register PAC manager"
-      );
-    }
-  },
+  packLine: (orderId: number, cartId: number) =>
+    call(api.put<ApiResponse>(`${PM}/PackProduct/${orderId}/${cartId}`), "Could not mark item as packed."),
 
-  updateManager: async (
-    data: RegisterManagerData & { id: number }
-  ): Promise<AuthResponse> => {
-    try {
-      const response = await api.put(
-        `/api/Authentication/UpdateManager/${data.id}`,
-        data
-      );
-      console.log(
-        "[authAPI.updateManager] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.updateManager] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to update manager"
-      );
-    }
-  },
+  completePacking: (orderId: number, pacID: number) =>
+    call(api.put<ApiResponse>(`${PM}/PackagingComplete/${orderId}/${pacID}`), "Could not complete packing."),
 
-  deleteManager: async (id: number): Promise<AuthResponse> => {
-    try {
-      const response = await api.delete(
-        `/api/Authentication/DeleteManager/${id}`
-      );
-      console.log(
-        "[authAPI.deleteManager] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.deleteManager] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to delete manager"
-      );
-    }
-  },
-
-  deleteShop: async (id: number): Promise<AuthResponse> => {
-    try {
-      const response = await api.delete(`/api/Shop/DeleteShop/${id}`);
-      console.log(
-        "[authAPI.deleteShop] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Shop deleted successfully",
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.deleteShop] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to delete shop"
-      );
-    }
-  },
-
-  forgotPassword: async (username: string): Promise<AuthResponse> => {
-    try {
-      const response = await api.post("/api/Authentication/ForgotPassword", {
-        username,
-      });
-      console.log(
-        "[authAPI.forgotPassword] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.forgotPassword] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to request password reset"
-      );
-    }
-  },
-
-  getShops: async (
-    mallID: number
-  ): Promise<{ dto: Shop; imageBase64?: string }[]> => {
-    try {
-      const response = await api.get(`/api/Shop/GetShopsByMallID?id=${mallID}`);
-      console.log(
-        "[authAPI.getShops] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data.map((s: unknown) => ({
-        dto: {
-          id: (s as any).dto.shopId || (s as any).dto.id,
-          shopName: (s as any).dto.shopName,
-          shopType: (s as any).dto.shopType,
-          mangrID: (s as any).dto.mangrID || 0,
-          mallID,
-          managerName: (s as any).dto.managerName || "",
-          shopImage: (s as any).dto.shopImage,
-        },
-        imageBase64: (s as any).imageBase64,
-      }));
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShops] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch shops"
-      );
-    }
-  },
-
-  addShop: async (shop: {
-    ShopName: string;
-    ShopType: string;
-    MangrID: number;
-    MallID: number;
-    image?: File;
-  }): Promise<AuthResponse> => {
-    try {
-      const formData = new FormData();
-      formData.append("ShopName", shop.ShopName);
-      formData.append("ShopType", shop.ShopType);
-      formData.append("MangrID", shop.MangrID.toString());
-      formData.append("MallID", shop.MallID.toString());
-      if (shop.image) {
-        formData.append("image", shop.image);
-      }
-
-      const response = await api.post("/api/Shop/AddShop", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      console.log(
-        "[authAPI.addShop] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode,
-        message: response.data.message,
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.addShop] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to add shop"
-      );
-    }
-  },
-
-  getMallIdByManagerId: async (roleID: number): Promise<{ mallID: number }> => {
-    try {
-      const response = await api.get(`/api/Mall/GetMallidByMngrID/${roleID}`);
-      console.log(
-        "[authAPI.getMallIdByManagerId] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return { mallID: response.data };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getMallIdByManagerId] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch mall ID"
-      );
-    }
-  },
-
-  getMallById: async (
-    id: number
-  ): Promise<{ dto: Mall; imageBase64?: string }> => {
-    try {
-      const response = await api.get(`/api/Mall/GetMallByID/${id}`);
-      console.log(
-        "[authAPI.getMallById] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getMallById] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch mall details"
-      );
-    }
-  },
-
-  getShopManagers: async (
-    mallID: number
-  ): Promise<
-    {
-      userID: number;
-      roleID: number;
-      uName: string;
-      uSurname: string;
-      uGender: string;
-      uPhone: string;
-      uEmail: string;
-      uType: string;
-    }[]
-  > => {
-    try {
-      const response = await api.get(
-        `/api/UserManagement/GetShopManagers?mallID=${mallID}`
-      );
-      console.log(
-        "[authAPI.getShopManagers] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data.map((m: unknown) => ({
-        userID: (m as any).userID,
-        roleID: (m as any).roleID,
-        uName: (m as any).user.uName,
-        uSurname: (m as any).user.uSurname,
-        uGender: (m as any).user.uGender,
-        uPhone: (m as any).user.uPhone,
-        uEmail: (m as any).user.uEmail,
-        uType: (m as any).user.uType,
-      }));
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShopManagers] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch shop managers"
-      );
-    }
-  },
-
-  getShopByMngrID: async (roleID: number): Promise<number> => {
-    try {
-      const response = await api.get(`/api/Shop/GetShopByMngrID/${roleID}`);
-      console.log(
-        "[authAPI.getShopByMngrID] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShopByMngrID] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch shop ID"
-      );
-    }
-  },
-
-  getShopByID: async (
-    id: number
-  ): Promise<{ dto: Shop; imageBase64?: string }> => {
-    try {
-      const response = await api.get(`/api/Shop/GetShopByID/${id}`);
-      console.log(
-        "[authAPI.getShopByID] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        dto: {
-          id: response.data.dto.shopId || response.data.dto.id,
-          shopName: response.data.dto.shopName,
-          shopType: response.data.dto.shopType,
-          mangrID: response.data.dto.mangrID || 0,
-          mallID: response.data.dto.mallID,
-          managerName: response.data.dto.managerName || "",
-          shopImage: response.data.dto.shopImage,
-        },
-        imageBase64: response.data.imageBase64,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getShopByID] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch shop details"
-      );
-    }
-  },
-
-  getPackagers: async (
-    shopID: number
-  ): Promise<
-    {
-      roleID: number;
-      user: {
-        userID: number;
-        uName: string;
-        uSurname: string;
-        uGender: string;
-        uPhone: string;
-        uEmail: string;
-        uType: string;
-      };
-    }[]
-  > => {
-    try {
-      const response = await api.get(
-        `/api/UserManagement/GetPackagers?shopID=${shopID}`
-      );
-      console.log(
-        "[authAPI.getPackagers] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data;
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getPackagers] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch packagers"
-      );
-    }
-  },
-
-  getProducts: async (shopID: number): Promise<Product[]> => {
-    try {
-      const response = await api.get(
-        `/api/Products/GetProductsByShopID/${shopID}`
-      );
-      console.log(
-        "[authAPI.getProducts] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return response.data.map((p: unknown) => ({
-        id: (p as any).dto.prod_ID,
-        prod_Name: (p as any).dto.prod_Name,
-        prod_Desc: (p as any).dto.prod_Desc,
-        prod_Categ:
-          (p as any).dto.prod_Categ === "Health & Pharmarcy"
-            ? "Health & Pharmacy"
-            : (p as any).dto.prod_Categ,
-        prod_Subcateg: (p as any).dto.prod_Subcateg,
-        price: (p as any).dto.price,
-        prod_Weight: (p as any).dto.prod_Weight,
-        quantity: (p as any).dto.quantity,
-        shopId: shopID,
-        imageUrl: (p as any).imageBase64
-          ? `data:image/jpeg;base64,${(p as any).imageBase64}`
-          : (p as any).dto.prod_Image,
-        onSaleOffer: (p as any).dto.onSaleOffer || undefined,
-        type:
-          (p as any).dto.prod_Categ === "Health & Pharmarcy"
-            ? "Pharmacy"
-            : (p as any).dto.prod_Categ || "General",
-        variants: (p as any).dto.variants || undefined,
-      }));
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.getProducts] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to fetch products"
-      );
-    }
-  },
-
-  uploadProduct: async (formData: FormData): Promise<AuthResponse> => {
-    try {
-      const response = await api.post(
-        "/api/Products/UploadProductInfo",
-        formData,
-        {
-          headers: { "Content-Type": "multipart/form-data" },
-        }
-      );
-      console.log(
-        "[authAPI.uploadProduct] Response:",
-        JSON.stringify(response.data, null, 2)
-      );
-      return {
-        statusCode: response.data.statusCode || 200,
-        message: response.data.message || "Product uploaded successfully",
-        data: response.data,
-      };
-    } catch (error: unknown) {
-      const axiosError = error as AxiosError<ErrorResponse>;
-      console.error("[authAPI.uploadProduct] Error:", {
-        message: axiosError.message || "Unknown error",
-        code: axiosError.code,
-        status: axiosError.response?.status,
-        data: axiosError.response?.data
-          ? JSON.stringify(axiosError.response.data, null, 2)
-          : null,
-      });
-      throw new Error(
-        axiosError.response?.data?.message ||
-          "Failed to upload product"
-      );
-    }
-  },
+  markCollected: (orderId: number) =>
+    call(api.get<ApiResponse>(`${PM}/CollectOrder`, { params: { oID: orderId } }), "Could not mark order as collected."),
 };
