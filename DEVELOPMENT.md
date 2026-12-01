@@ -205,6 +205,7 @@ Run the backend, Azurite and the frontend. Use two browsers (or a private window
 ## 8. Deploying
 
 - **Frontend → Vercel:** separate Vercel project for this branch. Root Directory `.`, Production Branch `b-develop`, **Framework Preset = Next.js**. With "Other", the build succeeds but every route 404s.
-- Set `BASE_URL` in `src/lib/api.ts` to the Azure URL before pushing.
-- **Backend → Azure App Service:** apply pending EF migrations to the production database as part of the release. `feature/branch-packager` adds `MapCartVariantToProdVarID`, which drops the unused `Cart.VariantId` column, clears orphaned `ProdVarID` values and adds a foreign key.
+- Don't set `NEXT_PUBLIC_API_URL` on Vercel. The app then uses the production API.
+- **Order matters:** this app needs the backend from `emall-api` `feature/branch-packager` (merged to `develop`). **Deploy the backend and its migration first**, then the frontend. Against an older API, branch OTP login and packing items fail.
+- **Backend → Azure App Service:** published from Visual Studio (Properties/PublishProfiles). Migrations aren't applied by publishing. Run them yourself: `dotnet ef migrations script <last applied> <new> --idempotent` and run the SQL on the production database. `feature/branch-packager` adds `MapCartVariantToProdVarID`, which drops the unused `Cart.VariantId` column, clears orphaned `ProdVarID` values and adds a foreign key.
 - **CORS:** once every frontend is deployed, set App Service configuration `Security__AllowedOrigins__0`, `__1`, … to each site's origin, for example `https://emall-web-retail.vercel.app`. List **all** of them. A partial list blocks the missing apps. Mobile apps are unaffected by CORS.
