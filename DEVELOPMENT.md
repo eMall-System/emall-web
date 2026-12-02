@@ -133,9 +133,17 @@ npx tsc --noEmit && npm run lint && npm run build
 
 ## 5. First-time data (fresh database)
 
-A new database contains only the seeded admin account (`admin`, with a temporary password; ask a team lead). Build up test data in this order. Every email in the chain shows up in the backend console.
+A new database contains only the seeded admin account (`admin`). Its temporary password isn't recorded anywhere, so set your own on **your local database**, from `emall-api`:
 
-1. **Admin app** (`emall-web` repo, branch `a-develop`): sign in as `admin` and change the temporary password.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\set-local-admin-password.ps1
+```
+
+It prompts for the password (hidden) and refuses to run against anything but LocalDB ([`scripts/set-local-admin-password.ps1`](https://github.com/eMall-System/emall-api/blob/develop/scripts/set-local-admin-password.ps1)). Don't ask for or share a real admin password.
+
+Then build up test data in this order. Every email in the chain shows up in the backend console.
+
+1. **Admin app** (`emall-web` repo, branch `a-develop`): sign in as `admin` with the password you just set.
 2. **A mall.** No app has a UI for this yet. In Swagger, call `POST /api/Authentication/AdminLogin` and authorize with the token, then `POST /api/Mall/AddMall` (form fields + an image).
 3. **A retailer.** **Retail app** (`r-develop`) → Register: shop details, image and CIPC document (any image or PDF). Approve it in the Admin app. The retail temporary password arrives in the console.
 4. **Retail catalogue.** Sign in to the Retail app (`eRS…` + OTP), change the password and add a few products, at least one **with variants** (colours + sizes).
