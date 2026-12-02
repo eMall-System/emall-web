@@ -419,8 +419,10 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+// Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
+// in .env.local (gitignored), so a push can never ship a localhost URL.
 const api = axios.create({
-  baseURL: 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net',
+  baseURL: process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net',
   timeout: 30000, // Increased timeout to 30 seconds
 });
 
