@@ -279,3 +279,24 @@ export interface PaymentMethodBreakdown {
 }
 
 export type ReportRange = 'today' | 'thisWeek' | 'thisMonth';
+// Details an admin can ask an applicant to correct through the "update your registration" link.
+export type RegistrationField =
+  | 'ShopName'
+  | 'Tellphone'
+  | 'ShopType'
+  | 'HasBranches'
+  | 'Image'
+  | 'Document';
+
+// What the update link allows: the admin's message, the editable fields and their current values.
+export interface RegistrationUpdateDetails {
+  kind: 'retail' | 'branch';
+  shopName: string;
+  message: string;
+  fields: RegistrationField[];
+  expiresAt: string;
+  documentType: string; // "CIPC" or "Lease Agreement"
+  tellphone: string;
+  shopType?: string | null;
+  hasBranches?: boolean | null;
+}

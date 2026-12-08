@@ -340,6 +340,7 @@ import axios, { AxiosError } from "axios";
 import axiosRetry from "axios-retry";
 import {
   AuthResponse,
+  RegistrationUpdateDetails,
   RegisterManagerData,
   Shop,
   Mall,
@@ -559,6 +560,47 @@ export const authAPI = {
         );
       }
       throw new Error("An unexpected error occurred");
+    }
+  },
+
+  // "Update your registration" link from Admin's Request More Info email. The token is
+  // sent in the body, never the URL, so it stays out of server request logs.
+  getRegistrationUpdate: async (
+    token: string,
+  ): Promise<RegistrationUpdateDetails> => {
+    try {
+      const response = await api.post("/api/RegistrationUpdate/Details", {
+        token,
+      });
+      return response.data;
+    } catch (error: unknown) {
+      logApiError("getRegistrationUpdate", error);
+      if (error instanceof AxiosError && error.response?.data?.message) {
+        throw new Error(error.response.data.message);
+      }
+      throw new Error(
+        "We couldn't load your registration. Please check your connection and try again.",
+      );
+    }
+  },
+
+  // formData: Token, the requested text fields, and "image" / "document" files.
+  submitRegistrationUpdate: async (
+    formData: FormData,
+  ): Promise<AuthResponse> => {
+    try {
+      const response = await api.post(
+        "/api/RegistrationUpdate/Submit",
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } },
+      );
+      return response.data;
+    } catch (error: unknown) {
+      logApiError("submitRegistrationUpdate", error);
+      if (error instanceof AxiosError && error.response?.data?.message) {
+        throw new Error(error.response.data.message);
+      }
+      throw new Error("Failed to submit your changes. Please try again.");
     }
   },
 
