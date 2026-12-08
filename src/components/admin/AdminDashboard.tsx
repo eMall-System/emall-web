@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   X,
+  ShieldCheck,
 } from 'lucide-react';
 import DashboardSection from './sections/DashboardSection';
 import ApprovalsSection from './sections/ApprovalsSection';
@@ -23,8 +24,9 @@ import DeliverersSection from './sections/DeliverersSection';
 import UsersSection from './sections/UsersSection';
 import ReportsSection from './sections/ReportsSection';
 import ProfileSection from './sections/ProfileSection';
+import AdminsSection from './sections/AdminsSection';
 
-type TabType = 'dashboard' | 'approvals' | 'shops' | 'deliverers' | 'users' | 'reports' | 'profile';
+type TabType = 'dashboard' | 'approvals' | 'shops' | 'deliverers' | 'users' | 'reports' | 'admins' | 'profile';
 
 const tabs = [
   { id: 'dashboard' as TabType, label: 'Dashboard', icon: LayoutDashboard },
@@ -33,6 +35,7 @@ const tabs = [
   { id: 'deliverers' as TabType, label: 'Deliverers', icon: Truck },
   { id: 'users' as TabType, label: 'Users', icon: Users },
   { id: 'reports' as TabType, label: 'Reports', icon: BarChart3 },
+  { id: 'admins' as TabType, label: 'Admins', icon: ShieldCheck }, // super admin only
   { id: 'profile' as TabType, label: 'Profile', icon: User },
 ];
 
@@ -47,6 +50,8 @@ export default function AdminDashboard() {
   }
 
   const initial = user.username?.charAt(0).toUpperCase() || 'A';
+  // Hiding the tab is only for convenience: the API refuses admin management to everyone else.
+  const visibleTabs = tabs.filter((tab) => tab.id !== 'admins' || user.isSuperAdmin);
 
   return (
     <div className="min-h-screen bg-gray-50 pt-16">
@@ -64,7 +69,7 @@ export default function AdminDashboard() {
 
             {/* Navigation tabs (desktop) - 7 tabs need the lg breakpoint to fit */}
             <nav className="hidden lg:flex lg:space-x-2">
-              {tabs.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const Icon = tab.icon;
                 return (
                   <button
@@ -116,7 +121,7 @@ export default function AdminDashboard() {
             aria-hidden="true"
           />
           <nav className="fixed top-16 inset-x-0 z-50 lg:hidden border-t bg-white shadow-lg px-4 py-3 space-y-1">
-            {tabs.map((tab) => {
+            {visibleTabs.map((tab) => {
               const Icon = tab.icon;
               return (
                 <button
@@ -152,6 +157,7 @@ export default function AdminDashboard() {
         {activeTab === 'deliverers' && <DeliverersSection />}
         {activeTab === 'users' && <UsersSection />}
         {activeTab === 'reports' && <ReportsSection />}
+        {activeTab === 'admins' && user.isSuperAdmin && <AdminsSection />}
         {activeTab === 'profile' && <ProfileSection />}
       </main>
     </div>

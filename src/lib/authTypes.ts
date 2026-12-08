@@ -13,6 +13,7 @@ export interface AdminLoginResponse {
   username?: string;
   email?: string;
   isTempPassword?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 export interface PendingRetailShop {
@@ -64,6 +65,41 @@ export interface UploadedDocument {
 }
 
 export type ShopKind = 'retail' | 'branch';
+
+// An admin account, as the super admin sees it in the Admins tab.
+export interface AdminAccount {
+  adminID: number;
+  username: string;
+  email: string;
+  active: boolean;
+  isSuperAdmin: boolean;
+  isTempPassword: boolean; // true until they replace the emailed temporary password
+  lastLoginAt: string | null;
+  createdAt: string | null;
+}
+
+export type ActivityAction =
+  | 'Approved'
+  | 'Rejected'
+  | 'RequestedInfo'
+  | 'AdminAdded'
+  | 'AdminDeactivated'
+  | 'AdminReactivated'
+  | 'AdminPasswordReset'
+  | 'AdminSignedOut'
+  | 'AdminEmailChanged';
+
+// One action taken in the Admin app (a registration decision or an admin-account change).
+export interface ActivityEntry {
+  id: number;
+  createdAt: string;
+  adminUsername: string;
+  action: ActivityAction;
+  targetType: 'RetailShop' | 'BranchShop' | 'Admin';
+  targetId: number;
+  targetName: string;
+  details: string | null;
+}
 
 // Details an admin can ask an applicant to correct through the emailed update link.
 // Email is deliberately not one of them (approval credentials are sent to it).

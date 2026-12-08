@@ -14,7 +14,8 @@ import {
 } from '@/components/ui/dialog';
 import { Check, X, MessageSquare, Store, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PendingRetailShop, PendingBranchShop, UploadedDocument, RegistrationField } from '@/lib/authTypes';
+import { PendingRetailShop, PendingBranchShop, UploadedDocument, RegistrationField, ActivityEntry } from '@/lib/authTypes';
+import ActivityList from './ActivityList';
 import DocumentViewer from './DocumentViewer';
 import ReasonDialog from './ReasonDialog';
 import RequestInfoDialog from './RequestInfoDialog';
@@ -37,6 +38,7 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
   const [docs, setDocs] = useState<UploadedDocument[]>([]);
   const [docsLoading, setDocsLoading] = useState(false);
   const [docsError, setDocsError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ActivityEntry[]>([]);
   const [busy, setBusy] = useState<Action | null>(null);
   const [textDialog, setTextDialog] = useState<'reject' | 'info' | null>(null);
 
@@ -46,6 +48,12 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
     setDocs([]);
     setDocsError(null);
     setDocsLoading(true);
+    setHistory([]);
+    // History is secondary: if it fails to load, the section just stays empty.
+    authAPI
+      .getRegistrationHistory(entry.kind, entry.shop.id)
+      .then((h) => !cancelled && setHistory(h))
+      .catch(() => {});
     authAPI
       .getShopRegistrationDocs(entry.kind, entry.shop.id)
       .then((d) => !cancelled && setDocs(d))
@@ -188,6 +196,13 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
               docs.map((d) => <DocumentViewer key={d.docId} doc={d} />)
             )}
           </div>
+
+          {history.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium text-gray-900">History</h3>
+              <ActivityList entries={history} hideTarget />
+            </div>
+          )}
 
           <DialogFooter className="gap-2 sm:gap-2">
             <Button

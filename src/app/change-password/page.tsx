@@ -49,7 +49,7 @@ export default function ChangePasswordPage() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.3 }}
             >
-              <ChangePasswordForm onSuccess={() => router.push("/")} />
+              <ChangePasswordForm />
             </motion.div>
           </CardContent>
         </Card>

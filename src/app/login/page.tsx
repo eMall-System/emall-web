@@ -9,9 +9,11 @@ export default function Login() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  // Straight to the right page: going via '/' would flash the dashboard before the
+  // forced password change.
   useEffect(() => {
     if (!loading && user) {
-      router.push('/');
+      router.replace(user.isTempPassword ? '/change-password' : '/');
     }
   }, [loading, user, router]);
 

@@ -87,6 +87,8 @@ interface UserData {
   type: string;
   username: string;
   isTempPassword?: boolean;
+  /** Shows the Admins tab. The API checks super-admin rights itself on every request. */
+  isSuperAdmin?: boolean;
 }
 
 interface AuthContextType {
