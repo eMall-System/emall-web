@@ -34,3 +34,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+RETAIL_API_ENDPOINT_AUDIT.md
+swagger.json

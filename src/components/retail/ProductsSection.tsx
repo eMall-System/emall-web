@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '@/contexts/AuthContext';
-import { authAPI } from '@/lib/api';
-import { RetailProduct, CategoryWithSubs } from '@/lib/authTypes';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { authAPI } from "@/lib/api";
+import { RetailProduct, CategoryWithSubs } from "@/lib/authTypes";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -57,10 +57,10 @@ export default function ProductsSection() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [products, setProducts] = useState<RetailProduct[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All products');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All products");
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
-  const [categoryQuery, setCategoryQuery] = useState('');
+  const [categoryQuery, setCategoryQuery] = useState("");
   const categoryMenuRef = useRef<HTMLDivElement>(null);
   const [isProductCategoryMenuOpen, setIsProductCategoryMenuOpen] =
     useState(false);
@@ -69,7 +69,7 @@ export default function ProductsSection() {
   const [selectedSubcategory, setSelectedSubcategory] =
     useState("All subcategories");
   const [isSubcategoryMenuOpen, setIsSubcategoryMenuOpen] = useState(false);
-  const [subcategoryQuery, setSubcategoryQuery] = useState('');
+  const [subcategoryQuery, setSubcategoryQuery] = useState("");
   const subcategoryMenuRef = useRef<HTMLDivElement>(null);
   const [isProductSubcategoryMenuOpen, setIsProductSubcategoryMenuOpen] =
     useState(false);
@@ -83,11 +83,19 @@ export default function ProductsSection() {
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [shopId, setShopId] = useState<number>(0);
-  const [categoriesWithSubs, setCategoriesWithSubs] = useState<CategoryWithSubs[]>([]);
+  const [categoriesWithSubs, setCategoriesWithSubs] = useState<
+    CategoryWithSubs[]
+  >([]);
 
-  const [viewingProduct, setViewingProduct] = useState<RetailProduct | null>(null);
-  const [viewingVariantIndex, setViewingVariantIndex] = useState<number | null>(null);
-  const [deletingProduct, setDeletingProduct] = useState<RetailProduct | null>(null);
+  const [viewingProduct, setViewingProduct] = useState<RetailProduct | null>(
+    null,
+  );
+  const [viewingVariantIndex, setViewingVariantIndex] = useState<number | null>(
+    null,
+  );
+  const [deletingProduct, setDeletingProduct] = useState<RetailProduct | null>(
+    null,
+  );
   const [isDeleting, setIsDeleting] = useState(false);
 
   const [newProduct, setNewProduct] = useState<{
@@ -104,14 +112,14 @@ export default function ProductsSection() {
     hasVariant: boolean;
     variants: VariantDraft[];
   }>({
-    name: '',
-    description: '',
-    category: '',
-    subCategory: '',
-    price: '',
-    discPerc: '',
-    discAmount: '',
-    weight: '',
+    name: "",
+    description: "",
+    category: "",
+    subCategory: "",
+    price: "",
+    discPerc: "",
+    discAmount: "",
+    weight: "",
     imageFile: null,
     existingImageUrl: undefined,
     hasVariant: false,
@@ -126,25 +134,25 @@ export default function ProductsSection() {
     existingImageUrl?: string;
     sizes: string[];
   }>({
-    colorName: '',
+    colorName: "",
     imageFile: null,
     sizes: [],
   });
 
   const resetVariantDraft = () => {
-    setVariantDraft({ colorName: '', imageFile: null, sizes: [] });
+    setVariantDraft({ colorName: "", imageFile: null, sizes: [] });
   };
 
   const resetNewProduct = () => {
     setNewProduct({
-      name: '',
-      description: '',
-      category: '',
-      subCategory: '',
-      price: '',
-      discPerc: '',
-      discAmount: '',
-      weight: '',
+      name: "",
+      description: "",
+      category: "",
+      subCategory: "",
+      price: "",
+      discPerc: "",
+      discAmount: "",
+      weight: "",
       imageFile: null,
       existingImageUrl: undefined,
       hasVariant: false,
@@ -164,7 +172,10 @@ export default function ProductsSection() {
       const cats = await authAPI.getCategoriesWithSubs();
       setCategoriesWithSubs(cats);
     } catch (catError) {
-      console.error('[ProductsSection] Failed to refresh categories:', catError);
+      console.error(
+        "[ProductsSection] Failed to refresh categories:",
+        catError,
+      );
       // Non-fatal - the form can still be used with whichever categories were already loaded.
     }
   };
@@ -184,9 +195,9 @@ export default function ProductsSection() {
       category: product.prod_Categ,
       subCategory: product.prod_Subcateg,
       price: String(product.price),
-      discPerc: product.discPerc ? String(product.discPerc) : '',
-      discAmount: product.discAmount ? String(product.discAmount) : '',
-      weight: product.prod_Weight || '',
+      discPerc: product.discPerc ? String(product.discPerc) : "",
+      discAmount: product.discAmount ? String(product.discAmount) : "",
+      weight: product.prod_Weight || "",
       imageFile: null,
       existingImageUrl: product.imageUrl,
       hasVariant: product.hasVariant,
@@ -208,9 +219,9 @@ export default function ProductsSection() {
     if (loading) return;
 
     if (!user || !user.id) {
-      console.error('[ProductsSection] Invalid or missing user data:', user);
-      toast.error('Please log in to access products.');
-      router.push('/login');
+      console.error("[ProductsSection] Invalid or missing user data:", user);
+      toast.error("Please log in to access products.");
+      router.push("/login");
       return;
     }
 
@@ -224,10 +235,13 @@ export default function ProductsSection() {
 
         await refreshCategories();
         await fetchProducts(rShopId);
+        console.log(
+          "[ProductsSection] Fetched products and categories successfully.",
+        );
       } catch (error: any) {
-        console.error('[ProductsSection] Failed to fetch data:', error);
-        setFetchError(error.message || 'Failed to load shop data.');
-        toast.error(error.message || 'Failed to load shop data.');
+        console.error("[ProductsSection] Failed to fetch data:", error);
+        setFetchError(error.message || "Failed to load shop data.");
+        toast.error(error.message || "Failed to load shop data.");
       } finally {
         setIsFetching(false);
       }
@@ -239,24 +253,60 @@ export default function ProductsSection() {
   useEffect(() => {
     if (!isCategoryMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (categoryMenuRef.current && !categoryMenuRef.current.contains(e.target as Node)) {
+      if (
+        categoryMenuRef.current &&
+        !categoryMenuRef.current.contains(e.target as Node)
+      ) {
         setIsCategoryMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isCategoryMenuOpen]);
 
   useEffect(() => {
     if (!isSubcategoryMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (subcategoryMenuRef.current && !subcategoryMenuRef.current.contains(e.target as Node)) {
+      if (
+        subcategoryMenuRef.current &&
+        !subcategoryMenuRef.current.contains(e.target as Node)
+      ) {
         setIsSubcategoryMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isSubcategoryMenuOpen]);
+
+  useEffect(() => {
+    if (!isProductCategoryMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        productCategoryMenuRef.current &&
+        !productCategoryMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProductCategoryMenuOpen(false);
+        setProductCategoryQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isProductCategoryMenuOpen]);
+
+  useEffect(() => {
+    if (!isProductSubcategoryMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        productSubcategoryMenuRef.current &&
+        !productSubcategoryMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProductSubcategoryMenuOpen(false);
+        setProductSubcategoryQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isProductSubcategoryMenuOpen]);
 
   const fetchProducts = async (rShopId: number) => {
     setIsFetching(true);
@@ -265,10 +315,13 @@ export default function ProductsSection() {
       const productsResponse = await authAPI.getRProductsByRShopID(rShopId);
       setProducts(productsResponse);
     } catch (error: any) {
-      console.error('[ProductsSection] Error fetching products:', error);
-      setFetchError(error.message || 'Failed to load products. Please try again.');
-      toast.error(error.message || 'Failed to load products.');
+      console.error("[ProductsSection] Error fetching products:", error);
+      setFetchError(
+        error.message || "Failed to load products. Please try again.",
+      );
+      toast.error(error.message || "Failed to load products.");
       setProducts([]);
+      throw error;
     } finally {
       setIsFetching(false);
     }
@@ -303,36 +356,6 @@ export default function ProductsSection() {
     );
 
   const handleCategoryChange = (value: string) => {
-  useEffect(() => {
-    if (!isProductCategoryMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        productCategoryMenuRef.current &&
-        !productCategoryMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsProductCategoryMenuOpen(false);
-        setProductCategoryQuery("");
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isProductCategoryMenuOpen]);
-
-  useEffect(() => {
-    if (!isProductSubcategoryMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        productSubcategoryMenuRef.current &&
-        !productSubcategoryMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsProductSubcategoryMenuOpen(false);
-        setProductSubcategoryQuery("");
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isProductSubcategoryMenuOpen]);
-
     setNewProduct((current) => ({
       ...current,
       category: value,
@@ -466,28 +489,40 @@ export default function ProductsSection() {
   };
 
   const handleDiscPercChange = (value: string) => {
-    setNewProduct({ ...newProduct, discPerc: value, discAmount: value ? '' : newProduct.discAmount });
+    setNewProduct({
+      ...newProduct,
+      discPerc: value,
+      discAmount: value ? "" : newProduct.discAmount,
+    });
   };
 
   const handleDiscAmountChange = (value: string) => {
-    setNewProduct({ ...newProduct, discAmount: value, discPerc: value ? '' : newProduct.discPerc });
+    setNewProduct({
+      ...newProduct,
+      discAmount: value,
+      discPerc: value ? "" : newProduct.discPerc,
+    });
   };
 
   const commitVariantDraft = () => {
     if (variantDraft.sizes.length === 0 && !variantDraft.colorName.trim()) {
-      toast.error('Add a color name or pick at least one size');
+      toast.error("Add a color name or pick at least one size");
       return;
     }
     // A variant being edited (has existingImageUrl) can keep its current image;
     // a brand-new variant needs either its own image or a freshly-picked main
     // product image to fall back to (there's no local File for an existing,
     // unreplaced main image to reuse).
-    const hasUsableImage = Boolean(variantDraft.imageFile || variantDraft.existingImageUrl || newProduct.imageFile);
+    const hasUsableImage = Boolean(
+      variantDraft.imageFile ||
+      variantDraft.existingImageUrl ||
+      newProduct.imageFile,
+    );
     if (!hasUsableImage) {
       toast.error(
         editingProductId
-          ? 'Pick an image for this new color, or replace the main product image first.'
-          : 'Upload the product image first, or pick a specific image for this color'
+          ? "Pick an image for this new color, or replace the main product image first."
+          : "Upload the product image first, or pick a specific image for this color",
       );
       return;
     }
@@ -495,13 +530,19 @@ export default function ProductsSection() {
     // product image, so a single-color product can still get a size picker
     // without needing a distinct color/image of its own.
     const defaultIndex = newProduct.variants.filter(
-      (v) => v.key !== variantDraft.key && (!v.colorName || v.colorName === 'Default')
+      (v) =>
+        v.key !== variantDraft.key &&
+        (!v.colorName || v.colorName === "Default"),
     ).length;
     const entry: VariantDraft = {
       key: variantDraft.key ?? Date.now(),
       id: variantDraft.id,
-      colorName: variantDraft.colorName.trim() || (defaultIndex > 0 ? `Default ${defaultIndex + 1}` : 'Default'),
-      imageFile: variantDraft.imageFile || (!variantDraft.existingImageUrl ? newProduct.imageFile : null),
+      colorName:
+        variantDraft.colorName.trim() ||
+        (defaultIndex > 0 ? `Default ${defaultIndex + 1}` : "Default"),
+      imageFile:
+        variantDraft.imageFile ||
+        (!variantDraft.existingImageUrl ? newProduct.imageFile : null),
       existingImageUrl: variantDraft.existingImageUrl,
       sizes: variantDraft.sizes,
     };
@@ -509,7 +550,9 @@ export default function ProductsSection() {
     setNewProduct({
       ...newProduct,
       variants: variantDraft.key
-        ? newProduct.variants.map((v) => (v.key === variantDraft.key ? entry : v))
+        ? newProduct.variants.map((v) =>
+            v.key === variantDraft.key ? entry : v,
+          )
         : [...newProduct.variants, entry],
     });
     resetVariantDraft();
@@ -519,7 +562,10 @@ export default function ProductsSection() {
     setVariantDraft({
       key: v.key,
       id: v.id,
-      colorName: v.colorName === 'Default' || /^Default \d+$/.test(v.colorName) ? '' : v.colorName,
+      colorName:
+        v.colorName === "Default" || /^Default \d+$/.test(v.colorName)
+          ? ""
+          : v.colorName,
       imageFile: v.imageFile,
       existingImageUrl: v.existingImageUrl,
       sizes: v.sizes,
@@ -538,19 +584,19 @@ export default function ProductsSection() {
 
   const validateProductForm = () => {
     if (!newProduct.name) {
-      toast.error('Product name is required');
+      toast.error("Product name is required");
       return false;
     }
     if (!newProduct.price) {
-      toast.error('Price is required');
+      toast.error("Price is required");
       return false;
     }
     if (!newProduct.category) {
-      toast.error('Category is required');
+      toast.error("Category is required");
       return false;
     }
     if (!newProduct.imageFile && !newProduct.existingImageUrl) {
-      toast.error('Product image is required');
+      toast.error("Product image is required");
       return false;
     }
     if (newProduct.hasVariant && newProduct.variants.length === 0) {
@@ -568,26 +614,29 @@ export default function ProductsSection() {
     setIsLoading(true);
     try {
       const productData = new FormData();
-      productData.append('Prod_Name', newProduct.name);
-      productData.append('Prod_Desc', newProduct.description);
-      productData.append('Prod_Categ', newProduct.category);
-      productData.append('Prod_Subcateg', newProduct.subCategory);
-      productData.append('Price', newProduct.price);
+      productData.append("Prod_Name", newProduct.name);
+      productData.append("Prod_Desc", newProduct.description);
+      productData.append("Prod_Categ", newProduct.category);
+      productData.append("Prod_Subcateg", newProduct.subCategory);
+      productData.append("Price", newProduct.price);
       if (newProduct.weight) {
-        productData.append('Prod_Weight', newProduct.weight);
+        productData.append("Prod_Weight", newProduct.weight);
       }
-      productData.append('HasVariant', newProduct.hasVariant ? 'true' : 'false');
+      productData.append(
+        "HasVariant",
+        newProduct.hasVariant ? "true" : "false",
+      );
       // Only one of DiscPerc/DiscAmount is ever appended - the unused one is left
       // out entirely so it binds to null on the backend rather than an arbitrary value.
       if (newProduct.discPerc) {
-        productData.append('DiscPerc', newProduct.discPerc);
+        productData.append("DiscPerc", newProduct.discPerc);
       } else if (newProduct.discAmount) {
-        productData.append('DiscAmount', newProduct.discAmount);
+        productData.append("DiscAmount", newProduct.discAmount);
       }
       // A new file is only appended when the user actually picked one - omitting
       // it on edit tells the backend to keep the product's existing image.
       if (newProduct.imageFile) {
-        productData.append('image', newProduct.imageFile);
+        productData.append("image", newProduct.imageFile);
       }
       if (newProduct.hasVariant && newProduct.variants.length > 0) {
         // Existing variants carry their DB id and a NewImage flag; new variants
@@ -595,19 +644,19 @@ export default function ProductsSection() {
         // variants that actually have a file, in the same order as varientsJson -
         // the backend consumes the next image only when it's expecting one.
         productData.append(
-          'varientsJson',
+          "varientsJson",
           JSON.stringify(
             newProduct.variants.map((v) => ({
               id: v.id ?? null,
               ColorName: v.colorName,
               Sizes: v.sizes,
               NewImage: Boolean(v.imageFile),
-            }))
-          )
+            })),
+          ),
         );
         newProduct.variants.forEach((v) => {
           if (v.imageFile) {
-            productData.append('variantImages', v.imageFile);
+            productData.append("variantImages", v.imageFile);
           }
         });
       }
@@ -616,21 +665,25 @@ export default function ProductsSection() {
       if (editingProductId) {
         response = await authAPI.editRProduct(editingProductId, productData);
       } else {
-        productData.append('RShopId', shopId.toString());
+        productData.append("RShopId", shopId.toString());
         response = await authAPI.uploadRProduct(productData);
       }
 
       if (response.statusCode === 200) {
-        toast.success(editingProductId ? 'Product updated successfully!' : 'Product added successfully!');
+        toast.success(
+          editingProductId
+            ? "Product updated successfully!"
+            : "Product added successfully!",
+        );
         closeProductForm();
         await fetchProducts(shopId);
       } else {
-        console.error('[ProductsSection] Save product failed:', response);
-        toast.error(response.message || 'Failed to save product.');
+        console.error("[ProductsSection] Save product failed:", response);
+        toast.error(response.message || "Failed to save product.");
       }
     } catch (error: any) {
-      console.error('[ProductsSection] Error saving product:', error);
-      toast.error(error.message || 'Failed to save product');
+      console.error("[ProductsSection] Error saving product:", error);
+      toast.error(error.message || "Failed to save product");
     } finally {
       setIsLoading(false);
     }
@@ -641,7 +694,11 @@ export default function ProductsSection() {
     // Default to the first color/size variant when one exists, so sizes show
     // immediately - the same thing the customer would see after clicking a
     // color swatch, without making them click one first.
-    setViewingVariantIndex(product.hasVariant && product.variants && product.variants.length > 0 ? 0 : null);
+    setViewingVariantIndex(
+      product.hasVariant && product.variants && product.variants.length > 0
+        ? 0
+        : null,
+    );
   };
 
   const handleDeleteProduct = (product: RetailProduct) => {
@@ -654,72 +711,100 @@ export default function ProductsSection() {
     try {
       const response = await authAPI.deleteRProduct(deletingProduct.id);
       if (response.statusCode === 200) {
-        toast.success('Product deleted.');
+        toast.success("Product deleted.");
         setProducts((prev) => prev.filter((p) => p.id !== deletingProduct.id));
         setDeletingProduct(null);
       } else {
-        toast.error(response.message || 'Failed to delete product.');
+        toast.error(response.message || "Failed to delete product.");
       }
     } catch (error: any) {
-      console.error('[ProductsSection] Error deleting product:', error);
-      toast.error(error.message || 'Failed to delete product');
+      console.error("[ProductsSection] Error deleting product:", error);
+      toast.error(error.message || "Failed to delete product");
     } finally {
       setIsDeleting(false);
     }
   };
 
   const categories = [
-    'All products',
+    "All products",
     ...Array.from(new Set(products.map((p) => p.prod_Categ))).filter(Boolean),
   ];
 
   const subcategories =
-    selectedCategory === 'All products'
+    selectedCategory === "All products"
       ? []
       : [
-          'All subcategories',
+          "All subcategories",
           ...Array.from(
-            new Set(products.filter((p) => p.prod_Categ === selectedCategory).map((p) => p.prod_Subcateg))
+            new Set(
+              products
+                .filter((p) => p.prod_Categ === selectedCategory)
+                .map((p) => p.prod_Subcateg),
+            ),
           ).filter(Boolean),
         ];
 
   const handleSelectCategory = (category: string) => {
     setSelectedCategory(category);
-    setSelectedSubcategory('All subcategories');
+    setSelectedSubcategory("All subcategories");
     setIsCategoryMenuOpen(false);
-    setCategoryQuery('');
+    setCategoryQuery("");
   };
 
   const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.prod_Name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All products' || product.prod_Categ === selectedCategory;
+    const matchesSearch = product.prod_Name
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+    const matchesCategory =
+      selectedCategory === "All products" ||
+      product.prod_Categ === selectedCategory;
     const matchesSubcategory =
-      selectedSubcategory === 'All subcategories' || product.prod_Subcateg === selectedSubcategory;
+      selectedSubcategory === "All subcategories" ||
+      product.prod_Subcateg === selectedSubcategory;
     return matchesSearch && matchesCategory && matchesSubcategory;
   });
 
   const newProductPrice = parseFloat(newProduct.price) || 0;
-  const newProductDiscPerc = newProduct.discPerc ? parseFloat(newProduct.discPerc) : undefined;
-  const newProductDiscAmount = newProduct.discAmount ? parseFloat(newProduct.discAmount) : undefined;
-  const newProductSale = computeSale(newProductPrice, newProductDiscPerc, newProductDiscAmount);
-  const hasNewProductDiscount = Boolean(newProductDiscPerc || newProductDiscAmount);
+  const newProductDiscPerc = newProduct.discPerc
+    ? parseFloat(newProduct.discPerc)
+    : undefined;
+  const newProductDiscAmount = newProduct.discAmount
+    ? parseFloat(newProduct.discAmount)
+    : undefined;
+  const newProductSale = computeSale(
+    newProductPrice,
+    newProductDiscPerc,
+    newProductDiscAmount,
+  );
+  const hasNewProductDiscount = Boolean(
+    newProductDiscPerc || newProductDiscAmount,
+  );
 
   const viewingImage =
-    viewingVariantIndex !== null && viewingProduct?.variants?.[viewingVariantIndex]?.colorPicture
+    viewingVariantIndex !== null &&
+    viewingProduct?.variants?.[viewingVariantIndex]?.colorPicture
       ? viewingProduct.variants[viewingVariantIndex].colorPicture
       : viewingProduct?.imageUrl;
   const viewingSale = viewingProduct
-    ? computeSale(viewingProduct.price, viewingProduct.discPerc, viewingProduct.discAmount)
+    ? computeSale(
+        viewingProduct.price,
+        viewingProduct.discPerc,
+        viewingProduct.discAmount,
+      )
     : null;
   const viewingSizes =
-    viewingVariantIndex !== null ? viewingProduct?.variants?.[viewingVariantIndex]?.sizes ?? [] : [];
+    viewingVariantIndex !== null
+      ? (viewingProduct?.variants?.[viewingVariantIndex]?.sizes ?? [])
+      : [];
 
   if (loading || isFetching) {
     return (
       <div className="w-full h-screen flex items-center justify-center py-12">
         <div className="animate-pulse">
           <ShoppingBag className="h-12 w-12 text-green-600" />
-          <p className="text-gray-500 mt-2">{loading ? 'Loading authentication...' : 'Loading products...'}</p>
+          <p className="text-gray-500 mt-2">
+            {loading ? "Loading authentication..." : "Loading products..."}
+          </p>
         </div>
       </div>
     );
@@ -739,7 +824,9 @@ export default function ProductsSection() {
             <Input
               placeholder="Search products..."
               value={searchQuery}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setSearchQuery(e.target.value)
+              }
               className="pl-10 border-gray-300 rounded-lg shadow-sm"
             />
           </div>
@@ -752,11 +839,13 @@ export default function ProductsSection() {
               className="flex items-center text-green-600 border-gray-300"
             >
               <RefreshCw className="mr-2 h-4 w-4" />
-              {isFetching ? 'Refreshing...' : 'Refresh'}
+              {isFetching ? "Refreshing..." : "Refresh"}
             </Button>
             <Dialog
               open={isProductFormOpen}
-              onOpenChange={(open) => (open ? setIsProductFormOpen(true) : closeProductForm())}
+              onOpenChange={(open) =>
+                open ? setIsProductFormOpen(true) : closeProductForm()
+              }
             >
               <DialogTrigger asChild>
                 <Button
@@ -770,13 +859,15 @@ export default function ProductsSection() {
               <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
                 <DialogHeader>
                   <DialogTitle className="text-green-700">
-                    {editingProductId ? 'Edit Product' : 'Add New Product'}
+                    {editingProductId ? "Edit Product" : "Add New Product"}
                   </DialogTitle>
                 </DialogHeader>
                 <div className="space-y-6">
                   {/* Product Info */}
                   <div>
-                    <h3 className="text-green-700 font-medium text-lg mb-4">Product Info</h3>
+                    <h3 className="text-green-700 font-medium text-lg mb-4">
+                      Product Info
+                    </h3>
                     <div className="space-y-4">
                       <div className="flex items-center space-x-4">
                         <div className="w-32 h-32 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
@@ -798,13 +889,15 @@ export default function ProductsSection() {
                         </div>
                         <div className="flex-1">
                           <Label htmlFor="image" className="text-sm">
-                            Product Image{editingProductId ? '' : ' *'}
+                            Product Image{editingProductId ? "" : " *"}
                           </Label>
                           <Input
                             id="image"
                             type="file"
                             accept="image/*"
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            onChange={(
+                              e: React.ChangeEvent<HTMLInputElement>,
+                            ) =>
                               setNewProduct({
                                 ...newProduct,
                                 imageFile: e.target.files?.[0] || null,
@@ -815,24 +908,36 @@ export default function ProductsSection() {
                         </div>
                       </div>
                       <div>
-                        <Label htmlFor="product-name" className="text-sm">Product Name *</Label>
+                        <Label htmlFor="product-name" className="text-sm">
+                          Product Name *
+                        </Label>
                         <Input
                           id="product-name"
                           value={newProduct.name}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                            setNewProduct({ ...newProduct, name: e.target.value })
+                            setNewProduct({
+                              ...newProduct,
+                              name: e.target.value,
+                            })
                           }
                           placeholder="Enter product name"
                           className="border-gray-300"
                         />
                       </div>
                       <div>
-                        <Label htmlFor="description" className="text-sm">Description</Label>
+                        <Label htmlFor="description" className="text-sm">
+                          Description
+                        </Label>
                         <Textarea
                           id="description"
                           value={newProduct.description}
-                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                            setNewProduct({ ...newProduct, description: e.target.value })
+                          onChange={(
+                            e: React.ChangeEvent<HTMLTextAreaElement>,
+                          ) =>
+                            setNewProduct({
+                              ...newProduct,
+                              description: e.target.value,
+                            })
                           }
                           placeholder="Enter product description"
                           className="border-gray-300"
@@ -843,7 +948,9 @@ export default function ProductsSection() {
 
                   {/* Categories */}
                   <div>
-                    <h3 className="text-green-700 font-medium text-lg mb-4">Category</h3>
+                    <h3 className="text-green-700 font-medium text-lg mb-4">
+                      Category
+                    </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="category" className="text-sm">
@@ -1041,17 +1148,24 @@ export default function ProductsSection() {
 
                   {/* Pricing & Discount */}
                   <div>
-                    <h3 className="text-green-700 font-medium text-lg mb-4">Pricing</h3>
+                    <h3 className="text-green-700 font-medium text-lg mb-4">
+                      Pricing
+                    </h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="price" className="text-sm">Price (R) *</Label>
+                        <Label htmlFor="price" className="text-sm">
+                          Price (R) *
+                        </Label>
                         <Input
                           id="price"
                           type="number"
                           step="0.01"
                           value={newProduct.price}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                            setNewProduct({ ...newProduct, price: e.target.value })
+                            setNewProduct({
+                              ...newProduct,
+                              price: e.target.value,
+                            })
                           }
                           placeholder="0.00"
                           min="0.01"
@@ -1059,13 +1173,17 @@ export default function ProductsSection() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="discPerc" className="text-sm">Discount %</Label>
+                        <Label htmlFor="discPerc" className="text-sm">
+                          Discount %
+                        </Label>
                         <Input
                           id="discPerc"
                           type="number"
                           step="0.01"
                           value={newProduct.discPerc}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleDiscPercChange(e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            handleDiscPercChange(e.target.value)
+                          }
                           placeholder="e.g., 20"
                           min="0"
                           max="100"
@@ -1074,13 +1192,17 @@ export default function ProductsSection() {
                         />
                       </div>
                       <div>
-                        <Label htmlFor="discAmount" className="text-sm">Discount Amount (R)</Label>
+                        <Label htmlFor="discAmount" className="text-sm">
+                          Discount Amount (R)
+                        </Label>
                         <Input
                           id="discAmount"
                           type="number"
                           step="0.01"
                           value={newProduct.discAmount}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleDiscAmountChange(e.target.value)}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            handleDiscAmountChange(e.target.value)
+                          }
                           placeholder="e.g., 50"
                           min="0"
                           disabled={Boolean(newProduct.discPerc)}
@@ -1093,8 +1215,13 @@ export default function ProductsSection() {
                     </p>
                     {hasNewProductDiscount && newProductPrice > 0 && (
                       <div className="mt-2 text-sm text-gray-700">
-                        Sale price: <span className="font-semibold text-green-700">R{newProductSale.salePrice.toFixed(2)}</span>{' '}
-                        <span className="text-gray-500">(save R{newProductSale.amountSaved.toFixed(2)})</span>
+                        Sale price:{" "}
+                        <span className="font-semibold text-green-700">
+                          R{newProductSale.salePrice.toFixed(2)}
+                        </span>{" "}
+                        <span className="text-gray-500">
+                          (save R{newProductSale.amountSaved.toFixed(2)})
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1106,10 +1233,18 @@ export default function ProductsSection() {
                         id="hasVariant"
                         type="checkbox"
                         checked={newProduct.hasVariant}
-                        onChange={(e) => setNewProduct({ ...newProduct, hasVariant: e.target.checked })}
+                        onChange={(e) =>
+                          setNewProduct({
+                            ...newProduct,
+                            hasVariant: e.target.checked,
+                          })
+                        }
                         className="h-4 w-4"
                       />
-                      <Label htmlFor="hasVariant" className="text-green-700 font-medium text-lg">
+                      <Label
+                        htmlFor="hasVariant"
+                        className="text-green-700 font-medium text-lg"
+                      >
                         This product has colors and/or sizes
                       </Label>
                     </div>
@@ -1117,13 +1252,20 @@ export default function ProductsSection() {
                     {newProduct.hasVariant && (
                       <div className="space-y-4">
                         <p className="text-xs text-gray-500">
-                          Add one entry per color. Only tracking sizes, not different colors? Leave the color
-                          name and image blank and just pick sizes below - it'll use the main product image.
+                          Add one entry per color. Only tracking sizes, not
+                          different colors? Leave the color name and image blank
+                          and just pick sizes below - it'll use the main product
+                          image.
                         </p>
                         {variantDraft.key && (
                           <p className="text-xs text-green-700 bg-green-50 border border-green-200 rounded px-2 py-1">
-                            Editing this color - update the fields below and click &quot;Update Variant&quot;, or{' '}
-                            <button type="button" className="underline" onClick={resetVariantDraft}>
+                            Editing this color - update the fields below and
+                            click &quot;Update Variant&quot;, or{" "}
+                            <button
+                              type="button"
+                              className="underline"
+                              onClick={resetVariantDraft}
+                            >
                               cancel
                             </button>
                             .
@@ -1131,24 +1273,39 @@ export default function ProductsSection() {
                         )}
                         <div className="grid grid-cols-3 gap-4 items-end">
                           <div className="col-span-1">
-                            <Label htmlFor="variant-color" className="text-sm">Color Name (optional)</Label>
+                            <Label htmlFor="variant-color" className="text-sm">
+                              Color Name (optional)
+                            </Label>
                             <Input
                               id="variant-color"
                               value={variantDraft.colorName}
-                              onChange={(e) => setVariantDraft({ ...variantDraft, colorName: e.target.value })}
+                              onChange={(e) =>
+                                setVariantDraft({
+                                  ...variantDraft,
+                                  colorName: e.target.value,
+                                })
+                              }
                               placeholder="e.g., Navy"
                               className="border-gray-300"
                             />
                           </div>
                           <div className="col-span-1">
                             <Label htmlFor="variant-image" className="text-sm">
-                              Color Image {variantDraft.existingImageUrl ? '(leave blank to keep current)' : '(optional)'}
+                              Color Image{" "}
+                              {variantDraft.existingImageUrl
+                                ? "(leave blank to keep current)"
+                                : "(optional)"}
                             </Label>
                             <Input
                               id="variant-image"
                               type="file"
                               accept="image/*"
-                              onChange={(e) => setVariantDraft({ ...variantDraft, imageFile: e.target.files?.[0] || null })}
+                              onChange={(e) =>
+                                setVariantDraft({
+                                  ...variantDraft,
+                                  imageFile: e.target.files?.[0] || null,
+                                })
+                              }
                               className="border-gray-300"
                             />
                           </div>
@@ -1156,9 +1313,14 @@ export default function ProductsSection() {
                             type="button"
                             className="bg-green-600 hover:bg-green-700"
                             onClick={commitVariantDraft}
-                            disabled={!variantDraft.colorName && variantDraft.sizes.length === 0}
+                            disabled={
+                              !variantDraft.colorName &&
+                              variantDraft.sizes.length === 0
+                            }
                           >
-                            {variantDraft.key ? 'Update Variant' : 'Add Variant'}
+                            {variantDraft.key
+                              ? "Update Variant"
+                              : "Add Variant"}
                           </Button>
                         </div>
                         {newProduct.variants.length > 0 && (
@@ -1167,7 +1329,9 @@ export default function ProductsSection() {
                               <div
                                 key={v.key}
                                 className={`relative border rounded-lg p-2 flex flex-col items-center ${
-                                  variantDraft.key === v.key ? 'border-green-600 ring-1 ring-green-600' : ''
+                                  variantDraft.key === v.key
+                                    ? "border-green-600 ring-1 ring-green-600"
+                                    : ""
                                 }`}
                               >
                                 <button
@@ -1186,7 +1350,11 @@ export default function ProductsSection() {
                                 >
                                   {v.imageFile || v.existingImageUrl ? (
                                     <img
-                                      src={v.imageFile ? URL.createObjectURL(v.imageFile) : v.existingImageUrl}
+                                      src={
+                                        v.imageFile
+                                          ? URL.createObjectURL(v.imageFile)
+                                          : v.existingImageUrl
+                                      }
                                       alt={v.colorName}
                                       className="w-16 h-16 object-cover rounded"
                                     />
@@ -1195,10 +1363,12 @@ export default function ProductsSection() {
                                       <Package className="h-6 w-6 text-gray-400" />
                                     </div>
                                   )}
-                                  <span className="text-xs mt-1 truncate w-full text-center">{v.colorName}</span>
+                                  <span className="text-xs mt-1 truncate w-full text-center">
+                                    {v.colorName}
+                                  </span>
                                   {v.sizes.length > 0 && (
                                     <span className="text-[10px] text-gray-500 truncate w-full text-center">
-                                      {v.sizes.join(', ')}
+                                      {v.sizes.join(", ")}
                                     </span>
                                   )}
                                 </button>
@@ -1226,11 +1396,11 @@ export default function ProductsSection() {
                     >
                       {isLoading
                         ? editingProductId
-                          ? 'Saving...'
-                          : 'Uploading...'
+                          ? "Saving..."
+                          : "Uploading..."
                         : editingProductId
-                          ? 'Save Changes'
-                          : 'Upload'}
+                          ? "Save Changes"
+                          : "Upload"}
                     </Button>
                   </div>
                 </div>
@@ -1259,16 +1429,24 @@ export default function ProductsSection() {
                     autoFocus
                     placeholder="Search categories..."
                     value={categoryQuery}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCategoryQuery(e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setCategoryQuery(e.target.value)
+                    }
                     className="pl-8 h-9 border-gray-300"
                   />
                 </div>
                 <div className="max-h-60 overflow-y-auto py-1">
-                  {categories.filter((c) => c.toLowerCase().includes(categoryQuery.toLowerCase())).length === 0 ? (
-                    <p className="px-3 py-2 text-sm text-gray-500">No matching categories.</p>
+                  {categories.filter((c) =>
+                    c.toLowerCase().includes(categoryQuery.toLowerCase()),
+                  ).length === 0 ? (
+                    <p className="px-3 py-2 text-sm text-gray-500">
+                      No matching categories.
+                    </p>
                   ) : (
                     categories
-                      .filter((c) => c.toLowerCase().includes(categoryQuery.toLowerCase()))
+                      .filter((c) =>
+                        c.toLowerCase().includes(categoryQuery.toLowerCase()),
+                      )
                       .map((category) => (
                         <button
                           key={category}
@@ -1276,8 +1454,8 @@ export default function ProductsSection() {
                           onClick={() => handleSelectCategory(category)}
                           className={`w-full text-left px-3 py-2 text-sm transition-colors ${
                             selectedCategory === category
-                              ? 'bg-green-50 text-green-700 font-medium'
-                              : 'text-gray-700 hover:bg-gray-50'
+                              ? "bg-green-50 text-green-700 font-medium"
+                              : "text-gray-700 hover:bg-gray-50"
                           }`}
                         >
                           {category}
@@ -1290,7 +1468,7 @@ export default function ProductsSection() {
           </div>
 
           {/* Subcategory Filter - only once a specific category is picked */}
-          {selectedCategory !== 'All products' && subcategories.length > 1 && (
+          {selectedCategory !== "All products" && subcategories.length > 1 && (
             <div className="relative w-full sm:w-72" ref={subcategoryMenuRef}>
               <Button
                 type="button"
@@ -1309,16 +1487,26 @@ export default function ProductsSection() {
                       autoFocus
                       placeholder="Search subcategories..."
                       value={subcategoryQuery}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSubcategoryQuery(e.target.value)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setSubcategoryQuery(e.target.value)
+                      }
                       className="pl-8 h-9 border-gray-300"
                     />
                   </div>
                   <div className="max-h-60 overflow-y-auto py-1">
-                    {subcategories.filter((c) => c.toLowerCase().includes(subcategoryQuery.toLowerCase())).length === 0 ? (
-                      <p className="px-3 py-2 text-sm text-gray-500">No matching subcategories.</p>
+                    {subcategories.filter((c) =>
+                      c.toLowerCase().includes(subcategoryQuery.toLowerCase()),
+                    ).length === 0 ? (
+                      <p className="px-3 py-2 text-sm text-gray-500">
+                        No matching subcategories.
+                      </p>
                     ) : (
                       subcategories
-                        .filter((c) => c.toLowerCase().includes(subcategoryQuery.toLowerCase()))
+                        .filter((c) =>
+                          c
+                            .toLowerCase()
+                            .includes(subcategoryQuery.toLowerCase()),
+                        )
                         .map((subcategory) => (
                           <button
                             key={subcategory}
@@ -1326,12 +1514,12 @@ export default function ProductsSection() {
                             onClick={() => {
                               setSelectedSubcategory(subcategory);
                               setIsSubcategoryMenuOpen(false);
-                              setSubcategoryQuery('');
+                              setSubcategoryQuery("");
                             }}
                             className={`w-full text-left px-3 py-2 text-sm transition-colors ${
                               selectedSubcategory === subcategory
-                                ? 'bg-green-50 text-green-700 font-medium'
-                                : 'text-gray-700 hover:bg-gray-50'
+                                ? "bg-green-50 text-green-700 font-medium"
+                                : "text-gray-700 hover:bg-gray-50"
                             }`}
                           >
                             {subcategory}
@@ -1372,7 +1560,11 @@ export default function ProductsSection() {
         {!isFetching && !fetchError && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {filteredProducts.map((product) => {
-              const sale = computeSale(product.price, product.discPerc, product.discAmount);
+              const sale = computeSale(
+                product.price,
+                product.discPerc,
+                product.discAmount,
+              );
               const onSale = Boolean(product.discPerc || product.discAmount);
               return (
                 <Card
@@ -1421,10 +1613,12 @@ export default function ProductsSection() {
                     </div>
                   </div>
                   <CardContent className="p-4">
-                    <h3 className="font-medium text-sm text-gray-900 truncate">{product.prod_Name}</h3>
+                    <h3 className="font-medium text-sm text-gray-900 truncate">
+                      {product.prod_Name}
+                    </h3>
                     <p
                       className="text-xs text-gray-600 mt-1 truncate"
-                      title={`${product.prod_Categ}${product.prod_Subcateg ? ` > ${product.prod_Subcateg}` : ''}`}
+                      title={`${product.prod_Categ}${product.prod_Subcateg ? ` > ${product.prod_Subcateg}` : ""}`}
                     >
                       {product.prod_Categ}
                       {product.prod_Subcateg && ` > ${product.prod_Subcateg}`}
@@ -1432,17 +1626,28 @@ export default function ProductsSection() {
                     <div className="flex items-center justify-between mt-2">
                       {onSale ? (
                         <div className="flex flex-col">
-                          <span className="text-xs text-gray-400 line-through">R{product.price.toFixed(2)}</span>
-                          <span className="text-sm font-bold text-red-600">R{sale.salePrice.toFixed(2)}</span>
+                          <span className="text-xs text-gray-400 line-through">
+                            R{product.price.toFixed(2)}
+                          </span>
+                          <span className="text-sm font-bold text-red-600">
+                            R{sale.salePrice.toFixed(2)}
+                          </span>
                         </div>
                       ) : (
-                        <span className="text-sm font-bold text-green-600">R{product.price.toFixed(2)}</span>
+                        <span className="text-sm font-bold text-green-600">
+                          R{product.price.toFixed(2)}
+                        </span>
                       )}
-                      {product.hasVariant && product.variants && product.variants.length > 0 && (
-                        <Badge variant="secondary" className="bg-gray-100 text-gray-700">
-                          {product.variants.length} colors
-                        </Badge>
-                      )}
+                      {product.hasVariant &&
+                        product.variants &&
+                        product.variants.length > 0 && (
+                          <Badge
+                            variant="secondary"
+                            className="bg-gray-100 text-gray-700"
+                          >
+                            {product.variants.length} colors
+                          </Badge>
+                        )}
                     </div>
                   </CardContent>
                 </Card>
@@ -1454,70 +1659,103 @@ export default function ProductsSection() {
           <div className="text-center py-12 bg-gray-50 rounded-lg shadow-sm">
             <ShoppingBag className="h-12 w-12 text-gray-300 mb-3 mx-auto" />
             <p className="text-gray-600 mb-2">No products found.</p>
-            <p className="text-gray-500 text-sm">Try changing your search or category filter, or add a new product.</p>
+            <p className="text-gray-500 text-sm">
+              Try changing your search or category filter, or add a new product.
+            </p>
           </div>
         )}
       </div>
 
       {/* Product View Dialog */}
-      <Dialog open={viewingProduct !== null} onOpenChange={(open) => !open && setViewingProduct(null)}>
+      <Dialog
+        open={viewingProduct !== null}
+        onOpenChange={(open) => !open && setViewingProduct(null)}
+      >
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto bg-white">
           {viewingProduct && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-green-700">{viewingProduct.prod_Name}</DialogTitle>
+                <DialogTitle className="text-green-700">
+                  {viewingProduct.prod_Name}
+                </DialogTitle>
               </DialogHeader>
               <div className="space-y-4">
                 <div className="aspect-square max-h-[50vh] bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center mx-auto">
                   {viewingImage ? (
-                    <img src={viewingImage} alt={viewingProduct.prod_Name} className="w-full h-full object-cover" />
+                    <img
+                      src={viewingImage}
+                      alt={viewingProduct.prod_Name}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <ShoppingBag className="h-12 w-12 text-gray-300" />
                   )}
                 </div>
-                {viewingProduct.hasVariant && viewingProduct.variants && viewingProduct.variants.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {viewingProduct.variants.map((v, idx) => (
-                      <button
-                        type="button"
-                        key={v.id ?? idx}
-                        onClick={() => setViewingVariantIndex(idx)}
-                        className={`w-12 h-12 rounded-lg overflow-hidden border-2 ${
-                          viewingVariantIndex === idx ? 'border-green-600' : 'border-transparent'
-                        }`}
-                        title={v.colorName}
-                      >
-                        {v.colorPicture && (
-                          <img src={v.colorPicture} alt={v.colorName} className="w-full h-full object-cover" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {viewingProduct.hasVariant &&
+                  viewingProduct.variants &&
+                  viewingProduct.variants.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {viewingProduct.variants.map((v, idx) => (
+                        <button
+                          type="button"
+                          key={v.id ?? idx}
+                          onClick={() => setViewingVariantIndex(idx)}
+                          className={`w-12 h-12 rounded-lg overflow-hidden border-2 ${
+                            viewingVariantIndex === idx
+                              ? "border-green-600"
+                              : "border-transparent"
+                          }`}
+                          title={v.colorName}
+                        >
+                          {v.colorPicture && (
+                            <img
+                              src={v.colorPicture}
+                              alt={v.colorName}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 {viewingSizes.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {viewingSizes.map((size) => (
-                      <span key={size} className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                      <span
+                        key={size}
+                        className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-700 border border-gray-200"
+                      >
                         {size}
                       </span>
                     ))}
                   </div>
                 )}
-                <p className="text-sm text-gray-600">{viewingProduct.prod_Desc}</p>
+                <p className="text-sm text-gray-600">
+                  {viewingProduct.prod_Desc}
+                </p>
                 <p className="text-sm text-gray-500">
                   {viewingProduct.prod_Categ}
-                  {viewingProduct.prod_Subcateg && ` > ${viewingProduct.prod_Subcateg}`}
+                  {viewingProduct.prod_Subcateg &&
+                    ` > ${viewingProduct.prod_Subcateg}`}
                 </p>
                 {viewingSale && (
                   <div>
                     {viewingSale.amountSaved > 0 ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-gray-400 line-through">R{viewingProduct.price.toFixed(2)}</span>
-                        <span className="text-lg font-bold text-red-600">R{viewingSale.salePrice.toFixed(2)}</span>
-                        <span className="text-sm text-gray-500">(save R{viewingSale.amountSaved.toFixed(2)})</span>
+                        <span className="text-gray-400 line-through">
+                          R{viewingProduct.price.toFixed(2)}
+                        </span>
+                        <span className="text-lg font-bold text-red-600">
+                          R{viewingSale.salePrice.toFixed(2)}
+                        </span>
+                        <span className="text-sm text-gray-500">
+                          (save R{viewingSale.amountSaved.toFixed(2)})
+                        </span>
                       </div>
                     ) : (
-                      <span className="text-lg font-bold text-green-600">R{viewingProduct.price.toFixed(2)}</span>
+                      <span className="text-lg font-bold text-green-600">
+                        R{viewingProduct.price.toFixed(2)}
+                      </span>
                     )}
                   </div>
                 )}
@@ -1528,7 +1766,10 @@ export default function ProductsSection() {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={deletingProduct !== null} onOpenChange={(open) => !open && setDeletingProduct(null)}>
+      <Dialog
+        open={deletingProduct !== null}
+        onOpenChange={(open) => !open && setDeletingProduct(null)}
+      >
         <DialogContent className="max-w-sm bg-white">
           <DialogHeader>
             <DialogTitle className="text-gray-900">Delete product?</DialogTitle>
@@ -1550,7 +1791,7 @@ export default function ProductsSection() {
               disabled={isDeleting}
               className="bg-red-600 hover:bg-red-700"
             >
-              {isDeleting ? 'Deleting...' : 'Delete'}
+              {isDeleting ? "Deleting..." : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>
