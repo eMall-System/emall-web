@@ -56,8 +56,10 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 
 // Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
 // in .env.local (gitignored), so a push can never ship a localhost URL.
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-// PROD: "https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net"
+// Keep the fallback: Vercel has no NEXT_PUBLIC_API_URL set, so without it every call goes to
+// the Vercel site itself and 404s.
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net';
 
 const api = axios.create({
   baseURL: BASE_URL,
