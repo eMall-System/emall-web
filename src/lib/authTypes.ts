@@ -24,6 +24,7 @@ export interface PendingRetailShop {
   shopType: string;
   hasBranches: boolean;
   regStatus: string;
+  infoRequest: InfoRequest | null;
   imageBase64?: string;
 }
 
@@ -37,6 +38,7 @@ export interface PendingBranchShop {
   mallName: string;
   retailShopId: number;
   retailShopName: string;
+  infoRequest: InfoRequest | null;
   imageBase64?: string;
 }
 
@@ -62,3 +64,39 @@ export interface UploadedDocument {
 }
 
 export type ShopKind = 'retail' | 'branch';
+
+// Details an admin can ask an applicant to correct through the emailed update link.
+// Email is deliberately not one of them (approval credentials are sent to it).
+export type RegistrationField =
+  | 'ShopName'
+  | 'Tellphone'
+  | 'ShopType'
+  | 'HasBranches'
+  | 'Image'
+  | 'Document';
+
+export const REGISTRATION_FIELDS: Record<ShopKind, { field: RegistrationField; label: string }[]> = {
+  retail: [
+    { field: 'ShopName', label: 'Shop name' },
+    { field: 'Tellphone', label: 'Phone number' },
+    { field: 'ShopType', label: 'Shop type' },
+    { field: 'HasBranches', label: 'Has branches' },
+    { field: 'Image', label: 'Shop image' },
+    { field: 'Document', label: 'CIPC document' },
+  ],
+  branch: [
+    { field: 'ShopName', label: 'Shop name' },
+    { field: 'Tellphone', label: 'Phone number' },
+    { field: 'Image', label: 'Shop image' },
+    { field: 'Document', label: 'Lease agreement' },
+  ],
+};
+
+// The latest "request more info" on a pending registration:
+// awaiting = link sent, applicant hasn't responded; updated = applicant submitted changes;
+// expired = link ran out unused.
+export interface InfoRequest {
+  status: 'awaiting' | 'updated' | 'expired';
+  requestedAt: string;
+  updatedAt: string | null;
+}

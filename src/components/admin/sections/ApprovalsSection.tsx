@@ -9,6 +9,7 @@ import { RefreshCw, Store, Building2, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PendingRetailShop, PendingBranchShop } from '@/lib/authTypes';
 import ShopDetailDialog, { PendingEntry } from '../shared/ShopDetailDialog';
+import InfoRequestBadge from '../shared/InfoRequestBadge';
 
 export default function ApprovalsSection() {
   const [retailShops, setRetailShops] = useState<PendingRetailShop[]>([]);
@@ -75,7 +76,12 @@ export default function ApprovalsSection() {
                   className="hover:bg-gray-50 cursor-pointer"
                   onClick={() => setSelected(entry)}
                 >
-                  <TableCell className="font-medium">{entry.shop.shopName}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {entry.shop.shopName}
+                      <InfoRequestBadge request={entry.shop.infoRequest} />
+                    </div>
+                  </TableCell>
                   <TableCell>{entry.shop.email}</TableCell>
                   <TableCell className="hidden md:table-cell">{entry.shop.tellphone || 'N/A'}</TableCell>
                   <TableCell className="hidden md:table-cell">{extraCell(entry) || 'N/A'}</TableCell>

@@ -8,6 +8,8 @@ import {
   MallRecord,
   UploadedDocument,
   ShopKind,
+  InfoRequest,
+  RegistrationField,
 } from "./authTypes";
 
 interface MallListItemResponse {
@@ -114,6 +116,16 @@ api.interceptors.response.use(
   },
 );
 
+// The latest "request more info" on a pending registration, if any.
+function mapInfoRequest(dto: any): InfoRequest | null {
+  if (!dto?.infoRequestStatus) return null;
+  return {
+    status: dto.infoRequestStatus,
+    requestedAt: dto.infoRequestedAt,
+    updatedAt: dto.applicantUpdatedAt ?? null,
+  };
+}
+
 export const authAPI = {
   adminLogin: async (
     username: string,
@@ -158,6 +170,7 @@ export const authAPI = {
         shopType: s.dto.shopType || "",
         hasBranches: !!s.dto.hasBranches,
         regStatus: s.dto.regStatus || "Pending",
+        infoRequest: mapInfoRequest(s.dto),
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -180,6 +193,7 @@ export const authAPI = {
         mallName: s.dto.mallName || "",
         retailShopId: s.dto.rShop_ID,
         retailShopName: s.dto.retailShopName || "",
+        infoRequest: mapInfoRequest(s.dto),
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -269,17 +283,19 @@ export const authAPI = {
     }
   },
 
-  // Emails the applicant; the registration stays Pending.
+  // Emails the applicant a single-use link (valid 7 days) to correct only `fields`;
+  // the registration stays Pending.
   requestMoreInfo: async (
     kind: ShopKind,
     id: number,
     message: string,
+    fields: RegistrationField[],
   ): Promise<AuthResponse> => {
     try {
       const params = kind === "retail" ? { r: id } : { b: id };
       const response = await api.put(
         "/api/Authentication/RequestMoreInfoRetailBranchShop",
-        { message },
+        { message, fields },
         { params },
       );
       return response.data;
