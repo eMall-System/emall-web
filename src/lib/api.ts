@@ -1038,10 +1038,29 @@ export const authAPI = {
     }
   },
 
-  uploadRProduct: async (formData: FormData): Promise<AuthResponse> => {
+  addCategory: async (categoryName: string): Promise<AuthResponse> => {
     try {
-      const response = await api.post('/api/Products/UploadRProductInfo', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      const response = await api.post("/api/Products/AddCategory", null, {
+        params: { categ: categoryName },
+      });
+      return {
+        statusCode: response.data?.statusCode || 200,
+        message: response.data?.message || "Category added successfully",
+        data: response.data,
+      };
+    } catch (error: unknown) {
+      console.error("[authAPI.addCategory] Error:", error);
+      throw new Error(extractErrorMessage(error, "Failed to add category"));
+    }
+  },
+
+  addSubCategory: async (
+    subcategoryName: string,
+    categoryId: number,
+  ): Promise<AuthResponse> => {
+    try {
+      const response = await api.post("/api/Products/AddSubCategory", null, {
+        params: { subCateg: subcategoryName, catID: categoryId },
       });
       console.log('[authAPI.uploadRProduct] Response:', JSON.stringify(response.data, null, 2));
       return {

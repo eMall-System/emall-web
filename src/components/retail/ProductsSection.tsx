@@ -16,13 +16,21 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTrigger,
-} from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Search, Package, ShoppingBag, Plus, RefreshCw, X, Trash2, ChevronDown } from 'lucide-react';
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+  Search,
+  Package,
+  ShoppingBag,
+  Plus,
+  RefreshCw,
+  X,
+  Trash2,
+  ChevronDown,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 interface VariantDraft {
   key: number;
@@ -54,10 +62,21 @@ export default function ProductsSection() {
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState('');
   const categoryMenuRef = useRef<HTMLDivElement>(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState('All subcategories');
+  const [isProductCategoryMenuOpen, setIsProductCategoryMenuOpen] =
+    useState(false);
+  const [productCategoryQuery, setProductCategoryQuery] = useState("");
+  const productCategoryMenuRef = useRef<HTMLDivElement>(null);
+  const [selectedSubcategory, setSelectedSubcategory] =
+    useState("All subcategories");
   const [isSubcategoryMenuOpen, setIsSubcategoryMenuOpen] = useState(false);
   const [subcategoryQuery, setSubcategoryQuery] = useState('');
   const subcategoryMenuRef = useRef<HTMLDivElement>(null);
+  const [isProductSubcategoryMenuOpen, setIsProductSubcategoryMenuOpen] =
+    useState(false);
+  const [productSubcategoryQuery, setProductSubcategoryQuery] = useState("");
+  const productSubcategoryMenuRef = useRef<HTMLDivElement>(null);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [isAddingSubcategory, setIsAddingSubcategory] = useState(false);
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -256,10 +275,194 @@ export default function ProductsSection() {
   };
 
   const subcategoryOptions =
-    categoriesWithSubs.find((c) => c.catName === newProduct.category)?.subs ?? [];
+    categoriesWithSubs.find((c) => c.catName === newProduct.category)?.subs ??
+    [];
+  const filteredProductCategories = categoriesWithSubs.filter((category) =>
+    category.catName
+      .toLowerCase()
+      .includes(productCategoryQuery.trim().toLowerCase()),
+  );
+  const canAddProductCategory =
+    Boolean(productCategoryQuery.trim()) &&
+    !categoriesWithSubs.some(
+      (category) =>
+        category.catName.toLowerCase() ===
+        productCategoryQuery.trim().toLowerCase(),
+    );
+  const filteredProductSubcategories = subcategoryOptions.filter((subcategory) =>
+    subcategory.subcatName
+      .toLowerCase()
+      .includes(productSubcategoryQuery.trim().toLowerCase()),
+  );
+  const canAddProductSubcategory =
+    Boolean(productSubcategoryQuery.trim()) &&
+    !subcategoryOptions.some(
+      (subcategory) =>
+        subcategory.subcatName.toLowerCase() ===
+        productSubcategoryQuery.trim().toLowerCase(),
+    );
 
   const handleCategoryChange = (value: string) => {
-    setNewProduct({ ...newProduct, category: value, subCategory: '' });
+  useEffect(() => {
+    if (!isProductCategoryMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        productCategoryMenuRef.current &&
+        !productCategoryMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProductCategoryMenuOpen(false);
+        setProductCategoryQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isProductCategoryMenuOpen]);
+
+  useEffect(() => {
+    if (!isProductSubcategoryMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        productSubcategoryMenuRef.current &&
+        !productSubcategoryMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsProductSubcategoryMenuOpen(false);
+        setProductSubcategoryQuery("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isProductSubcategoryMenuOpen]);
+
+    setNewProduct((current) => ({
+      ...current,
+      category: value,
+      subCategory: "",
+    }));
+    setIsProductCategoryMenuOpen(false);
+    setProductCategoryQuery("");
+    setIsProductSubcategoryMenuOpen(false);
+    setProductSubcategoryQuery("");
+  };
+
+  const handleAddCategory = async () => {
+    const categoryName = productCategoryQuery.trim();
+    if (!categoryName || isAddingCategory) return;
+
+    setIsAddingCategory(true);
+    try {
+      await authAPI.addCategory(categoryName);
+    } catch (error) {
+      console.error("[ProductsSection] Failed to add category:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to add category",
+      );
+      setIsAddingCategory(false);
+      return;
+    }
+
+    setNewProduct((current) => ({
+      ...current,
+      category: categoryName,
+      subCategory: "",
+    }));
+    setIsProductCategoryMenuOpen(false);
+    setProductCategoryQuery("");
+    try {
+      const categories = await authAPI.getCategoriesWithSubs();
+      setCategoriesWithSubs(categories);
+      const addedCategory = categories.find(
+        (category) =>
+          category.catName.toLowerCase() === categoryName.toLowerCase(),
+      );
+      if (!addedCategory) {
+        toast.error(
+          "Category was added, but could not be loaded. Please refresh and try again.",
+        );
+        return;
+      }
+      setNewProduct((current) => ({
+        ...current,
+        category: addedCategory.catName,
+        subCategory: "",
+      }));
+      toast.success("Category added and selected");
+    } catch (error) {
+      toast.error(
+        "Category was added, but the category list could not be refreshed.",
+      );
+      console.error(
+        "[ProductsSection] Failed to refresh categories after adding:",
+        error,
+      );
+    } finally {
+      setIsAddingCategory(false);
+    }
+  };
+
+  const handleAddSubcategory = async () => {
+    const subcategoryName = productSubcategoryQuery.trim();
+    if (!subcategoryName || isAddingSubcategory) return;
+
+    const category = categoriesWithSubs.find(
+      (item) => item.catName === newProduct.category,
+    );
+    if (!category) {
+      toast.error("Select a category before adding a sub-category");
+      return;
+    }
+
+    setIsAddingSubcategory(true);
+    try {
+      await authAPI.addSubCategory(subcategoryName, category.id);
+    } catch (error) {
+      console.error("[ProductsSection] Failed to add sub-category:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to add sub-category",
+      );
+      setIsAddingSubcategory(false);
+      return;
+    }
+
+    setNewProduct((current) => ({
+      ...current,
+      subCategory: subcategoryName,
+    }));
+    setIsProductSubcategoryMenuOpen(false);
+    setProductSubcategoryQuery("");
+    try {
+      const categories = await authAPI.getCategoriesWithSubs();
+      setCategoriesWithSubs(categories);
+      const addedSubcategory = categories
+        .find((item) => item.id === category.id)
+        ?.subs.find(
+          (subcategory) =>
+            subcategory.subcatName.toLowerCase() ===
+            subcategoryName.toLowerCase(),
+        );
+      if (!addedSubcategory) {
+        toast.error(
+          "Sub-category was added, but could not be loaded. Please refresh and try again.",
+        );
+        return;
+      }
+      setNewProduct((current) => ({
+        ...current,
+        subCategory: addedSubcategory.subcatName,
+      }));
+      toast.success("Sub-category added and selected");
+    } catch (error) {
+      console.error(
+        "[ProductsSection] Failed to refresh sub-categories after adding:",
+        error,
+      );
+      toast.error(
+        "Sub-category was added, but the category list could not be refreshed.",
+      );
+    } finally {
+      setIsAddingSubcategory(false);
+    }
   };
 
   const handleDiscPercChange = (value: string) => {
@@ -643,45 +846,197 @@ export default function ProductsSection() {
                     <h3 className="text-green-700 font-medium text-lg mb-4">Category</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="category" className="text-sm">Category *</Label>
-                        <Select value={newProduct.category} onValueChange={handleCategoryChange}>
-                          <SelectTrigger className="border-gray-300">
-                            <SelectValue placeholder="Select category" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {categoriesWithSubs.map((cat) => (
-                              <SelectItem key={cat.id} value={cat.catName}>
-                                {cat.catName}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <Label htmlFor="category" className="text-sm">
+                          Category *
+                        </Label>
+                        <div
+                          className="relative"
+                          ref={productCategoryMenuRef}
+                        >
+                          <Button
+                            id="category"
+                            type="button"
+                            variant="outline"
+                            aria-expanded={isProductCategoryMenuOpen}
+                            disabled={isAddingCategory || isAddingSubcategory}
+                            onClick={() => {
+                              setIsProductCategoryMenuOpen(
+                                (isOpen) => !isOpen,
+                              );
+                              setProductCategoryQuery("");
+                              setIsProductSubcategoryMenuOpen(false);
+                            }}
+                            className="w-full justify-between border-gray-300 bg-white font-normal text-gray-700"
+                          >
+                            <span className="truncate">
+                              {newProduct.category || "Select category"}
+                            </span>
+                            <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+                          </Button>
+                          {isProductCategoryMenuOpen && (
+                            <div className="absolute z-50 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg">
+                              <div className="relative p-2">
+                                <Search className="absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <Input
+                                  autoFocus
+                                  value={productCategoryQuery}
+                                  onChange={(event) =>
+                                    setProductCategoryQuery(event.target.value)
+                                  }
+                                  placeholder="Search categories..."
+                                  className="border-gray-300 pl-9"
+                                  aria-label="Search categories"
+                                />
+                              </div>
+                              {canAddProductCategory && (
+                                <div className="mx-2 mb-2 flex items-center justify-between gap-2 rounded-md bg-green-50 p-2 text-sm">
+                                  <span className="min-w-0 truncate text-gray-700">
+                                    {productCategoryQuery.trim()}
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isAddingCategory}
+                                    onClick={handleAddCategory}
+                                    className="shrink-0"
+                                  >
+                                    {isAddingCategory
+                                      ? "Adding..."
+                                      : "Add category"}
+                                  </Button>
+                                </div>
+                              )}
+                              <div className="max-h-56 overflow-y-auto p-1">
+                                {filteredProductCategories.length > 0 ? (
+                                  filteredProductCategories.map((category) => (
+                                    <button
+                                      key={category.id}
+                                      type="button"
+                                      onClick={() =>
+                                        handleCategoryChange(category.catName)
+                                      }
+                                      className="w-full rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                    >
+                                      {category.catName}
+                                    </button>
+                                  ))
+                                ) : (
+                                  <p className="px-3 py-2 text-sm text-gray-500">
+                                    No categories found.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       <div>
-                        <Label htmlFor="subCategory" className="text-sm">Sub-Category</Label>
-                        <Select
-                          value={newProduct.subCategory}
-                          onValueChange={(value) => setNewProduct({ ...newProduct, subCategory: value })}
-                          disabled={!newProduct.category || subcategoryOptions.length === 0}
+                        <Label htmlFor="subCategory" className="text-sm">
+                          Sub-Category
+                        </Label>
+                        <div
+                          className={`relative ${!newProduct.category ? "cursor-not-allowed" : ""}`}
+                          ref={productSubcategoryMenuRef}
+                          title={
+                            !newProduct.category
+                              ? "Please select a category first"
+                              : undefined
+                          }
                         >
-                          <SelectTrigger className="border-gray-300">
-                            <SelectValue placeholder={newProduct.category ? 'Select sub-category' : 'Pick a category first'} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {subcategoryOptions.map((sub) => (
-                              <SelectItem key={sub.subcatName} value={sub.subcatName}>
-                                {sub.subcatName}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                          <Button
+                            id="subCategory"
+                            type="button"
+                            variant="outline"
+                            aria-expanded={isProductSubcategoryMenuOpen}
+                            disabled={
+                              !newProduct.category ||
+                              isAddingCategory ||
+                              isAddingSubcategory
+                            }
+                            onClick={() => {
+                              setIsProductSubcategoryMenuOpen(
+                                (isOpen) => !isOpen,
+                              );
+                              setProductSubcategoryQuery("");
+                              setIsProductCategoryMenuOpen(false);
+                            }}
+                            className="w-full justify-between border-gray-300 bg-white font-normal text-gray-700"
+                          >
+                            <span className="truncate">
+                              {newProduct.subCategory || "Select sub-category"}
+                            </span>
+                            <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+                          </Button>
+                          {isProductSubcategoryMenuOpen && (
+                            <div className="absolute z-50 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg">
+                              <div className="relative p-2">
+                                <Search className="absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <Input
+                                  autoFocus
+                                  value={productSubcategoryQuery}
+                                  onChange={(event) =>
+                                    setProductSubcategoryQuery(
+                                      event.target.value,
+                                    )
+                                  }
+                                  placeholder="Search sub-categories..."
+                                  className="border-gray-300 pl-9"
+                                  aria-label="Search sub-categories"
+                                />
+                              </div>
+                              {canAddProductSubcategory && (
+                                <div className="mx-2 mb-2 flex items-center justify-between gap-2 rounded-md bg-green-50 p-2 text-sm">
+                                  <span className="min-w-0 truncate text-gray-700">
+                                    {productSubcategoryQuery.trim()}
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isAddingSubcategory}
+                                    onClick={handleAddSubcategory}
+                                    className="shrink-0"
+                                  >
+                                    {isAddingSubcategory
+                                      ? "Adding..."
+                                      : "Add sub-category"}
+                                  </Button>
+                                </div>
+                              )}
+                              <div className="max-h-56 overflow-y-auto p-1">
+                                {filteredProductSubcategories.length > 0 ? (
+                                  filteredProductSubcategories.map(
+                                    (subcategory) => (
+                                      <button
+                                        key={subcategory.subcatName}
+                                        type="button"
+                                        onClick={() => {
+                                          setNewProduct((current) => ({
+                                            ...current,
+                                            subCategory:
+                                              subcategory.subcatName,
+                                          }));
+                                          setIsProductSubcategoryMenuOpen(
+                                            false,
+                                          );
+                                          setProductSubcategoryQuery("");
+                                        }}
+                                        className="w-full rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                      >
+                                        {subcategory.subcatName}
+                                      </button>
+                                    ),
+                                  )
+                                ) : (
+                                  <p className="px-3 py-2 text-sm text-gray-500">
+                                    No sub-categories found.
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    {categoriesWithSubs.length === 0 && (
-                      <p className="mt-2 text-sm text-amber-600">
-                        No categories are set up yet - ask an admin to add some before listing products.
-                      </p>
-                    )}
                   </div>
 
                   {/* Pricing & Discount */}
