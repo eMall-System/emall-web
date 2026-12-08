@@ -427,9 +427,9 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 }
 
 // Logs only the status and message of a failed request. A raw AxiosError also
-// carries the request body, query params and Authorization header, which for
-// the auth calls means passwords, OTPs and the JWT.
-function logAuthError(label: string, error: unknown): void {
+// carries the request body, query params and Authorization header: the JWT on
+// every call, and passwords and OTPs on the auth calls.
+function logApiError(label: string, error: unknown): void {
   if (error instanceof AxiosError) {
     console.error(`[authAPI.${label}] Error:`, {
       status: error.response?.status,
@@ -506,7 +506,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      logAuthError("login", error);
+      logApiError("login", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Login failed");
       }
@@ -527,7 +527,7 @@ export const authAPI = {
       });
       return response.data;
     } catch (error: unknown) {
-      logAuthError("changePassword", error);
+      logApiError("changePassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to change password",
@@ -552,7 +552,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("registerRetail", error);
+      logApiError("registerRetail", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to submit registration",
@@ -573,7 +573,7 @@ export const authAPI = {
       });
       return response.data;
     } catch (error: unknown) {
-      logAuthError("retailLogin", error);
+      logApiError("retailLogin", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Login failed");
       }
@@ -595,7 +595,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("verifyOtp", error);
+      logApiError("verifyOtp", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "OTP verification failed",
@@ -617,7 +617,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("changeRetailPassword", error);
+      logApiError("changeRetailPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to change password",
@@ -639,7 +639,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("registerManager", error);
+      logApiError("registerManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to register manager",
@@ -679,7 +679,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      logAuthError("registerPacManager", error);
+      logApiError("registerPacManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to register PAC manager",
@@ -703,7 +703,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("updateManager", error);
+      logApiError("updateManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to update manager",
@@ -724,7 +724,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.deleteManager] Error:", error);
+      logApiError("deleteManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to delete manager",
@@ -747,7 +747,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.deleteShop] Error:", error);
+      logApiError("deleteShop", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Failed to delete shop");
       }
@@ -766,7 +766,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("forgotPassword", error);
+      logApiError("forgotPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to request password reset",
@@ -791,7 +791,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      logAuthError("resetForgottenPassword", error);
+      logApiError("resetForgottenPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to reset password",
@@ -812,7 +812,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.getUserById] Error:", error);
+      logApiError("getUserById", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Failed to fetch user");
       }
@@ -842,7 +842,7 @@ export const authAPI = {
         imageBase64: s.imageBase64,
       }));
     } catch (error: unknown) {
-      console.error("[authAPI.getShops] Error:", error);
+      logApiError("getShops", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Failed to fetch shops");
       }
@@ -880,7 +880,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.addShop] Error:", error);
+      logApiError("addShop", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Failed to add shop");
       }
@@ -897,12 +897,8 @@ export const authAPI = {
       );
       return { mallID: response.data };
     } catch (error: unknown) {
-      console.error("[authAPI.getMallIdByManagerId] Error:", error);
+      logApiError("getMallIdByManagerId", error);
       if (error instanceof AxiosError && error.response) {
-        console.error(
-          "[authAPI.getMallIdByManagerId] Status:",
-          error.response.status,
-        );
         console.error(
           "[authAPI.getMallIdByManagerId] Data:",
           JSON.stringify(error.response.data, null, 2),
@@ -926,7 +922,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.getMallById] Error:", error);
+      logApiError("getMallById", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to fetch mall details",
@@ -992,7 +988,7 @@ export const authAPI = {
         uType: m.user.uType,
       }));
     } catch (error: unknown) {
-      console.error("[authAPI.getShopManagers] Error:", error);
+      logApiError("getShopManagers", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to fetch shop managers",
@@ -1011,7 +1007,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.getShopByMngrID] Error:", error);
+      logApiError("getShopByMngrID", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to fetch shop ID",
@@ -1163,7 +1159,7 @@ export const authAPI = {
         imageBase64: response.data.imageBase64,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.getShopByID] Error:", error);
+      logApiError("getShopByID", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to fetch shop details",
@@ -1199,7 +1195,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.getPackagers] Error:", error);
+      logApiError("getPackagers", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to fetch packagers",
@@ -1336,7 +1332,7 @@ export const authAPI = {
           : [],
       }));
     } catch (error: unknown) {
-      console.error("[authAPI.getCategoriesWithSubs] Error:", error);
+      logApiError("getCategoriesWithSubs", error);
       throw new Error(extractErrorMessage(error, "Failed to fetch categories"));
     }
   },
@@ -1352,7 +1348,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.addCategory] Error:", error);
+      logApiError("addCategory", error);
       throw new Error(extractErrorMessage(error, "Failed to add category"));
     }
   },
@@ -1371,7 +1367,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.addSubCategory] Error:", error);
+      logApiError("addSubCategory", error);
       throw new Error(
         extractErrorMessage(error, "Failed to add sub-category"),
       );
@@ -1397,7 +1393,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.uploadRProduct] Error:", error);
+      logApiError("uploadRProduct", error);
       throw new Error(extractErrorMessage(error, "Failed to upload product"));
     }
   },
@@ -1415,7 +1411,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.deleteRProduct] Error:", error);
+      logApiError("deleteRProduct", error);
       throw new Error(extractErrorMessage(error, "Failed to delete product"));
     }
   },
@@ -1442,7 +1438,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.editRProduct] Error:", error);
+      logApiError("editRProduct", error);
       throw new Error(extractErrorMessage(error, "Failed to update product"));
     }
   },
@@ -1466,7 +1462,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.uploadProduct] Error:", error);
+      logApiError("uploadProduct", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to upload product",
