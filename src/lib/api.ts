@@ -1,13 +1,27 @@
-import axios, { AxiosError } from 'axios';
-import axiosRetry from 'axios-retry';
+import axios, { AxiosError } from "axios";
+import axiosRetry from "axios-retry";
 import {
   AuthResponse,
   AdminLoginResponse,
   PendingRetailShop,
   PendingBranchShop,
+  MallRecord,
   UploadedDocument,
   ShopKind,
-} from './authTypes';
+} from "./authTypes";
+
+interface MallListItemResponse {
+  dto: {
+    mallID: number;
+    mallName: string;
+    mallAddr: string;
+    mallContacts: string;
+    mallEmail: string;
+    mallLink: string;
+  };
+  image: string | null;
+  numShops: number;
+}
 
 // Turns a failed request into a message worth showing the user directly,
 // instead of a generic "failed" toast. Handles the two shapes the backend
@@ -17,18 +31,23 @@ import {
 function extractErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof AxiosError && error.response) {
     const data = error.response.data;
-    if (data && typeof data === 'object' && data.errors) {
-      const messages = Object.entries(data.errors as Record<string, string[]>).map(
-        ([field, msgs]) => `${field}: ${msgs.join(' ')}`
-      );
+    if (data && typeof data === "object" && data.errors) {
+      const messages = Object.entries(
+        data.errors as Record<string, string[]>,
+      ).map(([field, msgs]) => `${field}: ${msgs.join(" ")}`);
       if (messages.length > 0) {
-        return messages.join(' ');
+        return messages.join(" ");
       }
     }
-    if (data && typeof data === 'object' && typeof data.message === 'string' && data.message) {
+    if (
+      data &&
+      typeof data === "object" &&
+      typeof data.message === "string" &&
+      data.message
+    ) {
       return data.message;
     }
-    if (typeof data === 'string' && data.trim()) {
+    if (typeof data === "string" && data.trim()) {
       return data;
     }
   }
@@ -37,8 +56,8 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 
 // Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
 // in .env.local (gitignored), so a push can never ship a localhost URL.
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net';
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+// PROD: "https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net"
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -51,13 +70,15 @@ axiosRetry(api, {
   retryCondition: (error) => {
     return (
       axios.isAxiosError(error) &&
-      (!error.response || error.code === 'ECONNABORTED' || error.response.status >= 500)
+      (!error.response ||
+        error.code === "ECONNABORTED" ||
+        error.response.status >= 500)
     );
   },
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -73,137 +94,228 @@ let redirectingToLogin = false;
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const url: string = error?.config?.url ?? '';
-    const isAuthCall = url.includes('/api/Authentication/Admin');
+    const url: string = error?.config?.url ?? "";
+    const isAuthCall = url.includes("/api/Authentication/Admin");
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
       !isAuthCall &&
-      typeof window !== 'undefined' &&
+      typeof window !== "undefined" &&
       !redirectingToLogin
     ) {
       redirectingToLogin = true; // several requests usually fail at once; redirect only once
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login?expired=1';
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/login?expired=1";
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export const authAPI = {
-  adminLogin: async (username: string, password: string): Promise<AdminLoginResponse> => {
+  adminLogin: async (
+    username: string,
+    password: string,
+  ): Promise<AdminLoginResponse> => {
     try {
-      const response = await api.post('/api/Authentication/AdminLogin', { username, password });
+      const response = await api.post("/api/Authentication/AdminLogin", {
+        username,
+        password,
+      });
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Login failed'));
+      throw new Error(extractErrorMessage(error, "Login failed"));
     }
   },
 
-  adminChangePassword: async (username: string, currPass: string, newPass: string): Promise<AuthResponse> => {
+  adminChangePassword: async (
+    username: string,
+    currPass: string,
+    newPass: string,
+  ): Promise<AuthResponse> => {
     try {
-      const response = await api.put('/api/Authentication/AdminChangePassword', { username, currPass, newPass });
+      const response = await api.put(
+        "/api/Authentication/AdminChangePassword",
+        { username, currPass, newPass },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to update password.'));
+      throw new Error(extractErrorMessage(error, "Failed to update password."));
     }
   },
 
   getPendingRetailShops: async (): Promise<PendingRetailShop[]> => {
     try {
-      const response = await api.get('/api/Shop/GetPendingRetailShops');
+      const response = await api.get("/api/Shop/GetPendingRetailShops");
       return (response.data as any[]).map((s) => ({
         id: s.dto.rShop_ID,
         shopName: s.dto.shopName,
         username: s.dto.username,
         email: s.dto.email,
         tellphone: s.dto.tellphone,
-        shopType: s.dto.shopType || '',
+        shopType: s.dto.shopType || "",
         hasBranches: !!s.dto.hasBranches,
-        regStatus: s.dto.regStatus || 'Pending',
+        regStatus: s.dto.regStatus || "Pending",
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to fetch pending retail shops'));
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch pending retail shops"),
+      );
     }
   },
 
   getPendingBranchShops: async (): Promise<PendingBranchShop[]> => {
     try {
-      const response = await api.get('/api/Shop/GetPendingBranchShops');
+      const response = await api.get("/api/Shop/GetPendingBranchShops");
       return (response.data as any[]).map((s) => ({
         id: s.dto.shopId,
         shopName: s.dto.shopName,
         username: s.dto.username,
         email: s.dto.email,
         tellphone: s.dto.tellphone,
-        regStatus: s.dto.regStatus || 'Pending',
-        mallName: s.dto.mallName || '',
+        regStatus: s.dto.regStatus || "Pending",
+        mallName: s.dto.mallName || "",
         retailShopId: s.dto.rShop_ID,
-        retailShopName: s.dto.retailShopName || '',
+        retailShopName: s.dto.retailShopName || "",
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to fetch pending branch shops'));
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch pending branch shops"),
+      );
     }
   },
 
   approveRetailShop: async (rShopId: number): Promise<AuthResponse> => {
     try {
-      const response = await api.put('/api/Authentication/ApproveRetailBranchShop', null, { params: { r: rShopId } });
+      const response = await api.put(
+        "/api/Authentication/ApproveRetailBranchShop",
+        null,
+        { params: { r: rShopId } },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to approve retail shop'));
+      throw new Error(
+        extractErrorMessage(error, "Failed to approve retail shop"),
+      );
     }
   },
 
-  rejectRetailShop: async (rShopId: number, reason?: string): Promise<AuthResponse> => {
+  rejectRetailShop: async (
+    rShopId: number,
+    reason?: string,
+  ): Promise<AuthResponse> => {
     try {
-      const response = await api.put('/api/Authentication/RejectRetailBranchShop', null, { params: { r: rShopId, reason } });
+      const response = await api.put(
+        "/api/Authentication/RejectRetailBranchShop",
+        null,
+        { params: { r: rShopId, reason } },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to reject retail shop'));
+      throw new Error(
+        extractErrorMessage(error, "Failed to reject retail shop"),
+      );
     }
   },
 
   approveBranch: async (branchId: number): Promise<AuthResponse> => {
     try {
-      const response = await api.put('/api/Authentication/ApproveRetailBranchShop', null, { params: { b: branchId } });
+      const response = await api.put(
+        "/api/Authentication/ApproveRetailBranchShop",
+        null,
+        { params: { b: branchId } },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to approve branch'));
+      throw new Error(extractErrorMessage(error, "Failed to approve branch"));
     }
   },
 
-  rejectBranch: async (branchId: number, reason?: string): Promise<AuthResponse> => {
+  rejectBranch: async (
+    branchId: number,
+    reason?: string,
+  ): Promise<AuthResponse> => {
     try {
-      const response = await api.put('/api/Authentication/RejectRetailBranchShop', null, { params: { b: branchId, reason } });
+      const response = await api.put(
+        "/api/Authentication/RejectRetailBranchShop",
+        null,
+        { params: { b: branchId, reason } },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to reject branch'));
+      throw new Error(extractErrorMessage(error, "Failed to reject branch"));
     }
   },
 
   // r = retail shop id, b = branch id; the backend takes exactly one.
-  getShopRegistrationDocs: async (kind: ShopKind, id: number): Promise<UploadedDocument[]> => {
+  getShopRegistrationDocs: async (
+    kind: ShopKind,
+    id: number,
+  ): Promise<UploadedDocument[]> => {
     try {
-      const params = kind === 'retail' ? { r: id } : { b: id };
-      const response = await api.get('/api/Shop/GetShopRegistrationDocs', { params });
+      const params = kind === "retail" ? { r: id } : { b: id };
+      const response = await api.get("/api/Shop/GetShopRegistrationDocs", {
+        params,
+      });
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to load registration documents'));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load registration documents"),
+      );
     }
   },
 
   // Emails the applicant; the registration stays Pending.
-  requestMoreInfo: async (kind: ShopKind, id: number, message: string): Promise<AuthResponse> => {
+  requestMoreInfo: async (
+    kind: ShopKind,
+    id: number,
+    message: string,
+  ): Promise<AuthResponse> => {
     try {
-      const params = kind === 'retail' ? { r: id } : { b: id };
-      const response = await api.put('/api/Authentication/RequestMoreInfoRetailBranchShop', { message }, { params });
+      const params = kind === "retail" ? { r: id } : { b: id };
+      const response = await api.put(
+        "/api/Authentication/RequestMoreInfoRetailBranchShop",
+        { message },
+        { params },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, 'Failed to send request for more information'));
+      throw new Error(
+        extractErrorMessage(
+          error,
+          "Failed to send request for more information",
+        ),
+      );
+    }
+  },
+};
+
+export const mallAPI = {
+  addMall: async (formData: FormData): Promise<AuthResponse> => {
+    try {
+      const response = await api.post("/api/Mall/AddMall", formData);
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to add mall"));
+    }
+  },
+  getMalls: async (): Promise<MallRecord[]> => {
+    try {
+      const response = await api.get("/api/Mall/GetMalls");
+      return (response.data as MallListItemResponse[]).map((mall) => ({
+        id: mall.dto.mallID,
+        name: mall.dto.mallName,
+        address: mall.dto.mallAddr,
+        contacts: mall.dto.mallContacts,
+        email: mall.dto.mallEmail,
+        link: mall.dto.mallLink,
+        imageBase64: mall.image,
+        shopCount: mall.numShops,
+      }));
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to fetch malls"));
     }
   },
 };

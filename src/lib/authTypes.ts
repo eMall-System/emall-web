@@ -40,6 +40,17 @@ export interface PendingBranchShop {
   imageBase64?: string;
 }
 
+export interface MallRecord {
+  id: number;
+  name: string;
+  address: string;
+  contacts: string;
+  email: string;
+  link: string;
+  imageBase64: string | null;
+  shopCount: number;
+}
+
 // A document uploaded at registration (CIPC / Lease Agreement) or by a deliverer
 // (ID / Licence / Ownership). content is base64, or null if the file is missing.
 export interface UploadedDocument {
