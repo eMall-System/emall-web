@@ -171,7 +171,7 @@ export default function StoresManager() {
     }
 
     try {
-      console.log('[StoresManager] Registering new manager with mallID:', mallID, 'data:', newManager);
+      console.log('[StoresManager] Registering new manager with mallID:', mallID);
       const response = await authAPI.registerPacManager({
         name: newManager.name,
         surname: newManager.surname,

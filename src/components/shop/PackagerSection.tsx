@@ -169,7 +169,7 @@ export default function PackagerSection() {
     }
 
     try {
-      console.log('[PackagerSection] Registering new packager with shopID:', newPackager.shopID, 'data:', newPackager);
+      console.log('[PackagerSection] Registering new packager with shopID:', newPackager.shopID);
       const response = await authAPI.registerPacManager({
         name: newPackager.name,
         surname: newPackager.surname,

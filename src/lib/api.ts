@@ -426,6 +426,20 @@ function extractErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+// Logs only the status and message of a failed request. A raw AxiosError also
+// carries the request body, query params and Authorization header, which for
+// the auth calls means passwords, OTPs and the JWT.
+function logAuthError(label: string, error: unknown): void {
+  if (error instanceof AxiosError) {
+    console.error(`[authAPI.${label}] Error:`, {
+      status: error.response?.status,
+      message: error.message,
+    });
+  } else {
+    console.error(`[authAPI.${label}] Error:`, error);
+  }
+}
+
 // Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
 // in .env.local (gitignored), so a push can never ship a localhost URL.
 const api = axios.create({
@@ -485,10 +499,6 @@ export const authAPI = {
   ): Promise<AuthResponse> => {
     try {
       const response = await api.post(endpoint, { email, password });
-      console.log(
-        "[authAPI.login] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return {
         statusCode: response.data.statusCode,
         message: response.data.message,
@@ -496,7 +506,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.login] Error:", error);
+      logAuthError("login", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Login failed");
       }
@@ -515,13 +525,9 @@ export const authAPI = {
         currPass,
         newPass,
       });
-      console.log(
-        "[authAPI.changePassword] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.changePassword] Error:", error);
+      logAuthError("changePassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to change password",
@@ -546,7 +552,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.registerRetail] Error:", error);
+      logAuthError("registerRetail", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to submit registration",
@@ -565,13 +571,9 @@ export const authAPI = {
         username,
         password,
       });
-      console.log(
-        "[authAPI.retailLogin] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.retailLogin] Error:", error);
+      logAuthError("retailLogin", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(error.response.data.message || "Login failed");
       }
@@ -591,13 +593,9 @@ export const authAPI = {
           params: { username, otp },
         },
       );
-      console.log(
-        "[authAPI.verifyOtp] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.verifyOtp] Error:", error);
+      logAuthError("verifyOtp", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "OTP verification failed",
@@ -617,13 +615,9 @@ export const authAPI = {
         "/api/Authentication/ChangeRetailBranchPassword",
         { username, currPass, newPass },
       );
-      console.log(
-        "[authAPI.changeRetailPassword] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.changeRetailPassword] Error:", error);
+      logAuthError("changeRetailPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to change password",
@@ -645,7 +639,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.registerManager] Error:", error);
+      logAuthError("registerManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to register manager",
@@ -685,7 +679,7 @@ export const authAPI = {
         data: response.data,
       };
     } catch (error: unknown) {
-      console.error("[authAPI.registerPacManager] Error:", error);
+      logAuthError("registerPacManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to register PAC manager",
@@ -709,7 +703,7 @@ export const authAPI = {
       );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.updateManager] Error:", error);
+      logAuthError("updateManager", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to update manager",
@@ -770,13 +764,9 @@ export const authAPI = {
           params: { username },
         },
       );
-      console.log(
-        "[authAPI.forgotPassword] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.forgotPassword] Error:", error);
+      logAuthError("forgotPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to request password reset",
@@ -799,13 +789,9 @@ export const authAPI = {
           params: { username, otp, newPass },
         },
       );
-      console.log(
-        "[authAPI.resetForgottenPassword] Response:",
-        JSON.stringify(response.data, null, 2),
-      );
       return response.data;
     } catch (error: unknown) {
-      console.error("[authAPI.resetForgottenPassword] Error:", error);
+      logAuthError("resetForgottenPassword", error);
       if (error instanceof AxiosError && error.response) {
         throw new Error(
           error.response.data.message || "Failed to reset password",
