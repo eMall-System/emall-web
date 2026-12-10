@@ -6,6 +6,8 @@ import {
   PendingRetailShop,
   PendingBranchShop,
   MallRecord,
+  MallShopRecord,
+  RetailShopRecord,
   UploadedDocument,
   ShopKind,
 } from "./authTypes";
@@ -21,6 +23,64 @@ interface MallListItemResponse {
   };
   image: string | null;
   numShops: number;
+}
+
+interface ShopListItemResponse {
+  dto?: {
+    shopId?: number;
+    shopID?: number;
+    shopName?: string;
+    shopType?: string | null;
+    email?: string | null;
+    tellphone?: string | null;
+    rShop_ID?: number;
+    retailShopId?: number;
+    retailShopName?: string | null;
+    retailShopType?: string | null;
+    mallID?: number;
+    mallId?: number;
+    mallName?: string | null;
+  };
+  image?: string | null;
+}
+
+interface RetailShopDetailsResponse {
+  dto?: {
+    rShop_ID?: number;
+    shopName?: string | null;
+    email?: string | null;
+    tellphone?: string | null;
+    shopType?: string | null;
+  };
+  rShop_ID?: number;
+  shopName?: string | null;
+  email?: string | null;
+  tellphone?: string | null;
+  shopType?: string | null;
+}
+
+function mapShopListItem(
+  item: ShopListItemResponse,
+  fallbackMall?: { id: number; name: string },
+): MallShopRecord {
+  const dto = item.dto;
+  const id = dto?.shopId ?? dto?.shopID;
+  if (!dto || typeof id !== "number" || typeof dto.shopName !== "string") {
+    throw new Error("The shop API returned an invalid shop record.");
+  }
+
+  return {
+    id,
+    name: dto.shopName,
+    email: dto.email ?? "",
+    phone: dto.tellphone ?? "",
+    shopType: dto.retailShopType || dto.shopType || "",
+    retailShopId: dto.rShop_ID ?? dto.retailShopId ?? null,
+    retailShopName: dto.retailShopName || "",
+    mallId: dto.mallID ?? dto.mallId ?? fallbackMall?.id ?? null,
+    mallName: dto.mallName || fallbackMall?.name || "",
+    imageBase64: item.image ?? null,
+  };
 }
 
 // Turns a failed request into a message worth showing the user directly,
@@ -316,6 +376,70 @@ export const mallAPI = {
       }));
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, "Failed to fetch malls"));
+    }
+  },
+};
+
+export const shopAPI = {
+  getRetailShopById: async (
+    retailShopId: number,
+  ): Promise<RetailShopRecord> => {
+    try {
+      const response = await api.get<RetailShopDetailsResponse>(
+        "/api/Shop/GetRetailShopById",
+        { params: { id: retailShopId } },
+      );
+      const retailer = response.data.dto ?? response.data;
+      return {
+        id: retailer.rShop_ID ?? retailShopId,
+        name: retailer.shopName ?? "",
+        email: retailer.email ?? "",
+        phone: retailer.tellphone ?? "",
+        shopType: retailer.shopType ?? "",
+      };
+    } catch (error: unknown) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch retailer details"),
+      );
+    }
+  },
+  getShopsByMallId: async (
+    mallId: number,
+    mallName: string,
+  ): Promise<MallShopRecord[]> => {
+    try {
+      const response = await api.get("/api/Shop/GetShopsByMallID", {
+        params: { id: mallId },
+      });
+      if (!Array.isArray(response.data)) {
+        throw new Error("The shop API returned an invalid shop list.");
+      }
+      return (response.data as ShopListItemResponse[]).map((shop) =>
+        mapShopListItem(shop, { id: mallId, name: mallName }),
+      );
+    } catch (error: unknown) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch shops for this mall"),
+      );
+    }
+  },
+  getBranchesByRetailShopId: async (
+    retailShopId: number,
+  ): Promise<MallShopRecord[]> => {
+    try {
+      const response = await api.get("/api/Shop/GetBranchesByRShopID", {
+        params: { id: retailShopId },
+      });
+      if (!Array.isArray(response.data)) {
+        throw new Error("The shop API returned an invalid branch list.");
+      }
+      return (response.data as ShopListItemResponse[]).map((branch) =>
+        mapShopListItem(branch),
+      );
+    } catch (error: unknown) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch branches for this shop"),
+      );
     }
   },
 };
