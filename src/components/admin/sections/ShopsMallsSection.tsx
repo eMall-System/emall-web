@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  ArrowLeft,
   Building2,
+  ChevronRight,
   ExternalLink,
   ImagePlus,
   Mail,
@@ -25,15 +27,60 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { MallRecord } from "@/lib/authTypes";
-import { mallAPI } from "@/lib/api";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type {
+  MallRecord,
+  MallShopRecord,
+  RetailShopRecord,
+} from "@/lib/authTypes";
+import { mallAPI, shopAPI } from "@/lib/api";
+
+interface RetailDirectoryCard extends RetailShopRecord {
+  branchCount: number;
+  mallCount: number;
+}
 
 export default function ShopsMallsSection() {
   const [malls, setMalls] = useState<MallRecord[]>([]);
   const [isLoadingMalls, setIsLoadingMalls] = useState(true);
   const [mallLoadError, setMallLoadError] = useState<string | null>(null);
+  const [mallShopCounts, setMallShopCounts] = useState<Record<number, number>>(
+    {},
+  );
+  const [branchMallLocations, setBranchMallLocations] = useState<
+    Record<number, { mallId: number; mallName: string }>
+  >({});
+  const [retailDirectory, setRetailDirectory] = useState<RetailDirectoryCard[]>(
+    [],
+  );
+  const [isLoadingRetailDirectory, setIsLoadingRetailDirectory] =
+    useState(false);
+  const [retailDirectoryError, setRetailDirectoryError] = useState<
+    string | null
+  >(null);
+  const [retailDirectoryRetry, setRetailDirectoryRetry] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedMall, setSelectedMall] = useState<MallRecord | null>(null);
+  const [mallShops, setMallShops] = useState<MallShopRecord[]>([]);
+  const [isLoadingMallShops, setIsLoadingMallShops] = useState(false);
+  const [mallShopsError, setMallShopsError] = useState<string | null>(null);
+  const [mallShopRetry, setMallShopRetry] = useState(0);
+  const [selectedRetailShop, setSelectedRetailShop] =
+    useState<RetailShopRecord | null>(null);
+  const [retailBranches, setRetailBranches] = useState<MallShopRecord[]>([]);
+  const [isLoadingRetailBranches, setIsLoadingRetailBranches] = useState(false);
+  const [retailBranchesError, setRetailBranchesError] = useState<string | null>(
+    null,
+  );
+  const [retailBranchesRetry, setRetailBranchesRetry] = useState(0);
 
   const fetchMalls = useCallback(async () => {
     setIsLoadingMalls(true);
@@ -58,6 +105,232 @@ export default function ShopsMallsSection() {
   useEffect(() => {
     void fetchMalls();
   }, [fetchMalls]);
+
+  useEffect(() => {
+    if (malls.length === 0) {
+      setRetailDirectory([]);
+      setRetailDirectoryError(null);
+      setMallShopCounts({});
+      setBranchMallLocations({});
+      setIsLoadingRetailDirectory(false);
+      return;
+    }
+
+    let active = true;
+    setRetailDirectoryError(null);
+    setIsLoadingRetailDirectory(true);
+
+    void Promise.all(
+      malls.map((mall) => shopAPI.getShopsByMallId(mall.id, mall.name)),
+    )
+      .then(async (shopsByMall) => {
+        const retailers = new Map<
+          number,
+          {
+            id: number;
+            name: string;
+            branchIds: Set<number>;
+            mallIds: Set<number>;
+          }
+        >();
+
+        const countsByMallId: Record<number, number> = {};
+        const locationsByBranchId: Record<
+          number,
+          { mallId: number; mallName: string }
+        > = {};
+
+        shopsByMall.forEach((shops, index) => {
+          const mall = malls[index];
+          countsByMallId[mall.id] = shops.length;
+
+          for (const shop of shops) {
+            locationsByBranchId[shop.id] = {
+              mallId: mall.id,
+              mallName: mall.name,
+            };
+
+            if (shop.retailShopId === null || !shop.retailShopName.trim()) {
+              continue;
+            }
+
+            const retailer = retailers.get(shop.retailShopId) ?? {
+              id: shop.retailShopId,
+              name: shop.retailShopName,
+              branchIds: new Set<number>(),
+              mallIds: new Set<number>(),
+            };
+            retailer.branchIds.add(shop.id);
+            retailer.mallIds.add(mall.id);
+            retailers.set(shop.retailShopId, retailer);
+          }
+        });
+
+        const retailerDetails = await Promise.all(
+          Array.from(retailers.values()).map((retailer) =>
+            shopAPI.getRetailShopById(retailer.id),
+          ),
+        );
+        const retailerDetailsById = new Map(
+          retailerDetails.map((retailer) => [retailer.id, retailer]),
+        );
+
+        if (active) {
+          setMallShopCounts(countsByMallId);
+          setBranchMallLocations(locationsByBranchId);
+          setRetailDirectory(
+            Array.from(retailers.values()).map((retailer) => {
+              const details = retailerDetailsById.get(retailer.id);
+              return {
+                id: retailer.id,
+                name: details?.name || retailer.name,
+                email: details?.email || "",
+                phone: details?.phone || "",
+                shopType: details?.shopType || "",
+                branchCount: retailer.branchIds.size,
+                mallCount: retailer.mallIds.size,
+              };
+            }),
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch retail shops.";
+        setRetailDirectoryError(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (active) setIsLoadingRetailDirectory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [malls, retailDirectoryRetry]);
+
+  useEffect(() => {
+    if (!selectedMall) return;
+
+    let active = true;
+    setMallShops([]);
+    setMallShopsError(null);
+    setIsLoadingMallShops(true);
+
+    void shopAPI
+      .getShopsByMallId(selectedMall.id, selectedMall.name)
+      .then(async (shops) => {
+        const retailerIds = Array.from(
+          new Set(
+            shops
+              .filter(
+                (shop) => !shop.shopType.trim() && shop.retailShopId !== null,
+              )
+                .map((shop) => shop.retailShopId)
+                .filter((retailerId): retailerId is number => retailerId !== null),
+          ),
+        );
+        const categoryEntries = await Promise.all(
+          retailerIds.map(async (retailerId) => ({
+            retailerId,
+            category: (await shopAPI.getRetailShopById(retailerId)).shopType,
+          })),
+        );
+        const categoriesByRetailerId = new Map(
+          categoryEntries.map(({ retailerId, category }) => [
+            retailerId,
+            category,
+          ]),
+        );
+        const shopsWithCategories = shops.map((shop) => ({
+          ...shop,
+          shopType:
+            shop.shopType ||
+            (shop.retailShopId !== null
+              ? categoriesByRetailerId.get(shop.retailShopId)
+              : undefined) ||
+            "",
+        }));
+
+        if (!active) return;
+        setMallShops(shopsWithCategories);
+        setMallShopCounts((counts) => ({
+          ...counts,
+          [selectedMall.id]: shopsWithCategories.length,
+        }));
+        setBranchMallLocations((locations) => {
+          const updated = { ...locations };
+          for (const shop of shopsWithCategories) {
+            updated[shop.id] = {
+              mallId: selectedMall.id,
+              mallName: selectedMall.name,
+            };
+          }
+          return updated;
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch shops for this mall.";
+        setMallShopsError(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (active) setIsLoadingMallShops(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMall, mallShopRetry]);
+
+  useEffect(() => {
+    if (!selectedRetailShop) return;
+
+    let active = true;
+    setRetailBranches([]);
+    setRetailBranchesError(null);
+    setIsLoadingRetailBranches(true);
+
+    void shopAPI
+      .getBranchesByRetailShopId(selectedRetailShop.id)
+      .then((branches) => {
+        if (active) setRetailBranches(branches);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch branches for this shop.";
+        setRetailBranchesError(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (active) setIsLoadingRetailBranches(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedRetailShop, retailBranchesRetry]);
+
+  const getMallShopCount = (mall: MallRecord) =>
+    mallShopCounts[mall.id] ?? mall.shopCount;
+
+  const getBranchMallName = (branch: MallShopRecord) =>
+    branch.mallName.trim() ||
+    (branch.mallId !== null
+      ? malls.find((mall) => mall.id === branch.mallId)?.name
+      : undefined) ||
+    branchMallLocations[branch.id]?.mallName ||
+    "Mall not provided";
 
   const handleAddMall = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -91,6 +364,274 @@ export default function ShopsMallsSection() {
     }
   };
 
+  if (selectedRetailShop) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Button
+          variant="ghost"
+          onClick={() => setSelectedRetailShop(null)}
+          className="-ml-3 text-gray-600"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {selectedMall
+            ? `Back to ${selectedMall.name}`
+            : "Back to shops & malls"}
+        </Button>
+
+        <div>
+          <p className="text-sm font-medium text-green-700">Retailer</p>
+          <h1 className="mt-1 text-2xl font-bold text-gray-900">
+            {selectedRetailShop.name}
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Retailer stores and the malls where they are located.
+          </p>
+        </div>
+
+        {isLoadingRetailBranches ? (
+          <div
+            className="rounded-xl border border-gray-200 bg-white py-12 text-center"
+            role="status"
+          >
+            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-gray-300 border-t-green-700" />
+            <p className="mt-3 text-sm text-gray-500">Loading branches…</p>
+          </div>
+        ) : retailBranchesError ? (
+          <div
+            className="rounded-xl border border-gray-200 bg-white py-10 text-center"
+            role="alert"
+          >
+            <p className="text-sm text-red-700">{retailBranchesError}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRetailBranchesRetry((retry) => retry + 1)}
+              className="mt-4"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : retailBranches.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white py-10 text-center">
+            <Building2 className="mx-auto h-8 w-8 text-gray-300" />
+            <p className="mt-3 text-sm text-gray-600">
+              No retailer stores are listed for this retailer.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {retailBranches.map((branch) => (
+              <Card
+                key={branch.id}
+                className="flex h-full flex-col overflow-hidden border-gray-200 bg-white shadow-sm"
+              >
+                <div className="flex h-24 items-center justify-between bg-green-50 px-5">
+                  <span className="rounded-xl bg-white p-3 text-green-700 shadow-sm">
+                    <Building2 className="h-5 w-5" />
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col gap-4 p-5">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Mall
+                    </p>
+                    <p className="mt-1 flex items-center gap-2 font-medium text-gray-800">
+                      <MapPin className="h-4 w-4 shrink-0 text-green-700" />
+                      {getBranchMallName(branch)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Retailer
+                    </p>
+                    <p className="mt-1 font-medium text-gray-800">
+                      {selectedRetailShop.name}
+                    </p>
+                  </div>
+                  <div className="mt-auto rounded-lg border border-gray-100 bg-gray-50 p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Retailer Store
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {branch.name}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (selectedMall) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Button
+          variant="ghost"
+          onClick={() => setSelectedMall(null)}
+          className="-ml-3 text-gray-600"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to malls
+        </Button>
+
+        <div>
+          <p className="text-sm font-medium text-green-700">Mall</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold text-gray-900">
+              {selectedMall.name}'s Available Shops
+            </h1>
+            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800">
+              <Store className="h-3.5 w-3.5" />
+              {getMallShopCount(selectedMall)}{" "}
+              {getMallShopCount(selectedMall) === 1 ? "shop" : "shops"}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Retailers and their retailer stores located in this mall.
+          </p>
+        </div>
+
+        {isLoadingMallShops ? (
+          <div
+            className="rounded-xl border border-gray-200 bg-white py-12 text-center"
+            role="status"
+          >
+            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-gray-300 border-t-green-700" />
+            <p className="mt-3 text-sm text-gray-500">Loading shops…</p>
+          </div>
+        ) : mallShopsError ? (
+          <div
+            className="rounded-xl border border-gray-200 bg-white py-10 text-center"
+            role="alert"
+          >
+            <p className="text-sm text-red-700">{mallShopsError}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMallShopRetry((retry) => retry + 1)}
+              className="mt-4"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : mallShops.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white py-10 text-center">
+            <Store className="mx-auto h-8 w-8 text-gray-300" />
+            <p className="mt-3 text-sm text-gray-600">
+              No retailer stores are listed for this mall yet.
+            </p>
+          </div>
+        ) : (
+          <Card className="overflow-hidden rounded-lg border bg-white shadow-sm">
+            <div className="flex items-center justify-between gap-4 border-b border-gray-100 px-5 py-4">
+              <div>
+                <h2 className="font-semibold text-gray-900">
+                  Retailer store directory
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Retailer stores located at {selectedMall.name}.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-800">
+                {mallShops.length}{" "}
+                {mallShops.length === 1
+                  ? "retailer store"
+                  : "retailer stores"}
+              </span>
+            </div>
+            <Table aria-label={`Shops at ${selectedMall.name}`}>
+              <TableHeader className="bg-gray-50">
+                <TableRow className="hover:bg-gray-50">
+                  <TableHead className="h-11 px-4 text-xs uppercase tracking-wide">
+                    Retailer Store
+                  </TableHead>
+                  <TableHead className="h-11 px-4 text-xs uppercase tracking-wide">
+                    Retailer
+                  </TableHead>
+                  <TableHead className="h-11 px-4 text-xs uppercase tracking-wide">
+                    Retailer Category
+                  </TableHead>
+                  <TableHead className="h-11 px-4 text-xs uppercase tracking-wide">
+                    Contacts
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {mallShops.map((branch) => (
+                  <TableRow key={branch.id} className="hover:bg-green-50/40">
+                    <TableCell className="px-4 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="rounded-lg bg-green-50 p-2 text-green-700">
+                          <Store className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-gray-900">
+                            {branch.name}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
+                      <span className="font-medium text-gray-700">
+                        {branch.retailShopName || "Not linked"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
+                      {branch.shopType ? (
+                        <span className="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800">
+                          {branch.shopType}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-gray-400">
+                          Not provided
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-4">
+                      <div className="space-y-2">
+                        {branch.email ? (
+                          <a
+                            href={`mailto:${branch.email}`}
+                            className="flex items-center gap-2 break-all text-sm text-gray-600 hover:text-green-700"
+                          >
+                            <Mail className="h-4 w-4 shrink-0 text-gray-400" />
+                            {branch.email}
+                          </a>
+                        ) : (
+                          <p className="flex items-center gap-2 text-sm text-gray-400">
+                            <Mail className="h-4 w-4 shrink-0" />
+                            Email not provided
+                          </p>
+                        )}
+                        {branch.phone ? (
+                          <a
+                            href={`tel:${branch.phone}`}
+                            className="flex items-center gap-2 text-sm text-gray-600 hover:text-green-700"
+                          >
+                            <Phone className="h-4 w-4 shrink-0 text-gray-400" />
+                            {branch.phone}
+                          </a>
+                        ) : (
+                          <p className="flex items-center gap-2 text-sm text-gray-400">
+                            <Phone className="h-4 w-4 shrink-0" />
+                            Phone not provided
+                          </p>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -99,7 +640,7 @@ export default function ShopsMallsSection() {
             Shops &amp; Malls
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            Manage the malls in your eMall directory.
+            Manage the malls and retail shops in your eMall directory.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -169,7 +710,7 @@ export default function ShopsMallsSection() {
               return (
                 <Card
                   key={mall.id}
-                  className="overflow-hidden border-gray-200 bg-white shadow-sm"
+                  className="flex h-full flex-col overflow-hidden border-gray-200 bg-white shadow-sm"
                 >
                   <div className="flex h-40 items-center justify-center bg-gray-50">
                     {imageSrc ? (
@@ -189,30 +730,28 @@ export default function ShopsMallsSection() {
                       </h3>
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800">
                         <Store className="h-3.5 w-3.5" />
-                        {mall.shopCount}{" "}
-                        {mall.shopCount === 1 ? "shop" : "shops"}
+                        {getMallShopCount(mall)}{" "}
+                        {getMallShopCount(mall) === 1 ? "shop" : "shops"}
                       </span>
                     </div>
-                    <div className="space-y-2 text-sm text-gray-600">
-                      <p className="flex items-start gap-2">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-                        <span>{mall.address || "Address not provided"}</span>
-                      </p>
-                      <a
-                        href={`mailto:${mall.email}`}
-                        className="flex items-center gap-2 hover:text-green-700"
-                      >
-                        <Mail className="h-4 w-4 shrink-0 text-gray-400" />
-                        <span className="break-all">{mall.email}</span>
-                      </a>
-                      <a
-                        href={`tel:${mall.contacts}`}
-                        className="flex items-center gap-2 hover:text-green-700"
-                      >
-                        <Phone className="h-4 w-4 shrink-0 text-gray-400" />
-                        <span>{mall.contacts}</span>
-                      </a>
-                    </div>
+                    <p className="flex items-start gap-2">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+                      <span>{mall.address || "Address not provided"}</span>
+                    </p>
+                    <a
+                      href={`mailto:${mall.email}`}
+                      className="flex items-center gap-2 text-sm text-gray-600 hover:text-green-700"
+                    >
+                      <Mail className="h-4 w-4 shrink-0 text-gray-400" />
+                      <span className="break-all">{mall.email}</span>
+                    </a>
+                    <a
+                      href={`tel:${mall.contacts}`}
+                      className="flex items-center gap-2 text-sm text-gray-600 hover:text-green-700"
+                    >
+                      <Phone className="h-4 w-4 shrink-0 text-gray-400" />
+                      <span>{mall.contacts}</span>
+                    </a>
                     {mall.link && (
                       <a
                         href={mall.link}
@@ -225,9 +764,149 @@ export default function ShopsMallsSection() {
                       </a>
                     )}
                   </div>
+                  <div className="mt-auto px-4 pb-4">
+                    <Button
+                      type="button"
+                      onClick={() => setSelectedMall(mall)}
+                      className="w-full justify-between"
+                    >
+                      View shops
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </Card>
               );
             })}
+          </div>
+        )}
+      </Card>
+
+      <Card className="overflow-hidden border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-start gap-4 border-b border-gray-100 px-5 py-4">
+          <div className="rounded-lg bg-green-50 p-2.5 text-green-700">
+            <Store className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-semibold text-gray-900">Retailers</h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Browse retailers, their stores, and mall locations.
+            </p>
+          </div>
+        </div>
+        {isLoadingRetailDirectory ? (
+          <div className="px-5 py-10 text-center" role="status">
+            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-gray-300 border-t-green-700" />
+            <p className="mt-3 text-sm text-gray-500">Loading retail shops…</p>
+          </div>
+        ) : retailDirectoryError ? (
+          <div className="px-5 py-10 text-center" role="alert">
+            <p className="text-sm text-red-700">{retailDirectoryError}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRetailDirectoryRetry((retry) => retry + 1)}
+              className="mt-4"
+            >
+              Try again
+            </Button>
+          </div>
+        ) : retailDirectory.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Store className="mx-auto h-8 w-8 text-gray-300" />
+            <p className="mt-3 text-sm text-gray-600">
+              No retailers with mall stores were found.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            {retailDirectory.map((retailShop) => (
+              <Card
+                key={retailShop.id}
+                className="flex h-full flex-col overflow-hidden border-gray-200 bg-white shadow-sm"
+              >
+                <div className="flex h-40 items-center justify-center bg-green-50">
+                  <Store className="h-12 w-12 text-green-700" />
+                </div>
+                <div className="space-y-3 p-4">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-green-700">
+                      Retailer
+                    </p>
+                    <h3 className="mt-1 text-lg font-semibold leading-snug text-gray-900">
+                      {retailShop.name}
+                    </h3>
+                  </div>
+                  <div className="space-y-2 border-t border-gray-100 pt-3">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                        Retailer Category
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-gray-800">
+                        {retailShop.shopType || "Not provided"}
+                      </p>
+                    </div>
+                    {retailShop.email ? (
+                      <a
+                        href={`mailto:${retailShop.email}`}
+                        className="flex items-center gap-2 break-all text-sm text-gray-600 hover:text-green-700"
+                      >
+                        <Mail className="h-4 w-4 shrink-0 text-gray-400" />
+                        {retailShop.email}
+                      </a>
+                    ) : (
+                      <p className="flex items-center gap-2 text-sm text-gray-400">
+                        <Mail className="h-4 w-4 shrink-0" />
+                        Email not provided
+                      </p>
+                    )}
+                    {retailShop.phone ? (
+                      <a
+                        href={`tel:${retailShop.phone}`}
+                        className="flex items-center gap-2 text-sm text-gray-600 hover:text-green-700"
+                      >
+                        <Phone className="h-4 w-4 shrink-0 text-gray-400" />
+                        {retailShop.phone}
+                      </a>
+                    ) : (
+                      <p className="flex items-center gap-2 text-sm text-gray-400">
+                        <Phone className="h-4 w-4 shrink-0" />
+                        Phone not provided
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                        Retailer Stores
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-gray-800">
+                        <Building2 className="h-4 w-4 shrink-0 text-gray-400" />
+                        {retailShop.branchCount}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                        Malls
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-gray-800">
+                        <MapPin className="h-4 w-4 shrink-0 text-gray-400" />
+                        {retailShop.mallCount}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-auto px-4 pb-4">
+                  <Button
+                    type="button"
+                    onClick={() => setSelectedRetailShop(retailShop)}
+                    className="w-full justify-between"
+                  >
+                    View retailer stores
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </Card>
+            ))}
           </div>
         )}
       </Card>
