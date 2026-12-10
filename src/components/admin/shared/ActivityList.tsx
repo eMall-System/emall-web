@@ -25,6 +25,12 @@ const DOT: Record<ActivityEntry['action'], string> = {
   AdminEmailChanged: 'bg-gray-400',
 };
 
+const TARGET_LABELS: Record<Exclude<ActivityEntry['targetType'], 'Admin'>, string> = {
+  RetailShop: 'retail shop',
+  BranchShop: 'branch',
+  Deliverer: 'deliverer',
+};
+
 interface ActivityListProps {
   entries: ActivityEntry[];
   /** Leave out the target's name, e.g. inside a shop's own dialog where it's obvious. */
@@ -49,7 +55,7 @@ export default function ActivityList({ entries, hideTarget = false, emptyText = 
                   {' '}
                   <span className="font-medium">{e.targetName}</span>
                   {e.targetType !== 'Admin' && (
-                    <span className="text-gray-500"> ({e.targetType === 'RetailShop' ? 'retail shop' : 'branch'})</span>
+                    <span className="text-gray-500"> ({TARGET_LABELS[e.targetType]})</span>
                   )}
                 </>
               )}

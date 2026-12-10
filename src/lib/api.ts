@@ -9,6 +9,8 @@ import {
   UploadedDocument,
   ShopKind,
   InfoRequest,
+  DelivererApplication,
+  DelivererFilter,
   RegistrationField,
   AdminAccount,
   ActivityEntry,
@@ -365,6 +367,39 @@ async function adminAction(
     throw new Error(extractErrorMessage(error, fallback));
   }
 }
+
+export const delivererAPI = {
+  getApplications: async (status: DelivererFilter): Promise<DelivererApplication[]> => {
+    try {
+      return (await api.get("/api/DelivererReview/Applications", { params: { status } })).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load deliverer applications"));
+    }
+  },
+
+  getDocuments: async (id: number): Promise<UploadedDocument[]> => {
+    try {
+      return (await api.get(`/api/DelivererReview/${id}/Documents`)).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load documents"));
+    }
+  },
+
+  getHistory: async (id: number): Promise<ActivityEntry[]> => {
+    try {
+      return (await api.get("/api/AdminManagement/RegistrationHistory", { params: { d: id } })).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load the decision history"));
+    }
+  },
+
+  approve: (id: number) =>
+    adminAction(() => api.put(`/api/DelivererReview/${id}/Approve`), "Failed to approve deliverer"),
+
+  // Final: a rejected deliverer can't reapply. The reason is emailed to them.
+  reject: (id: number, reason: string) =>
+    adminAction(() => api.put(`/api/DelivererReview/${id}/Reject`, { reason }), "Failed to reject deliverer"),
+};
 
 export const adminAPI = {
   getAdmins: async (): Promise<AdminAccount[]> => {

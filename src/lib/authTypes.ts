@@ -95,10 +95,30 @@ export interface ActivityEntry {
   createdAt: string;
   adminUsername: string;
   action: ActivityAction;
-  targetType: 'RetailShop' | 'BranchShop' | 'Admin';
+  targetType: 'RetailShop' | 'BranchShop' | 'Deliverer' | 'Admin';
   targetId: number;
   targetName: string;
   details: string | null;
+}
+
+export type DelivererStatus = 'pending' | 'approved' | 'rejected';
+export type DelivererFilter = DelivererStatus | 'all';
+
+// A deliverer's application as the Admin app lists it (GET /api/DelivererReview/Applications).
+export interface DelivererApplication {
+  deliverID: number;
+  fullNames: string;
+  email: string;
+  phone: string;
+  status: DelivererStatus;
+  accountActive: boolean;
+  vehicle: string | null;
+  model: string | null;
+  carRegistration: string | null;
+  yearsOfExperience: number | null;
+  accountCreated: string;
+  docTypes: string[]; // e.g. "ID", "Licence", "Ownership", "Car Image"
+  missingDocs: string[]; // required docs not uploaded yet; approval is refused while any are missing
 }
 
 // Details an admin can ask an applicant to correct through the emailed update link.
