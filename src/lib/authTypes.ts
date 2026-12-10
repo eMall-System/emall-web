@@ -13,6 +13,7 @@ export interface AdminLoginResponse {
   username?: string;
   email?: string;
   isTempPassword?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 export interface PendingRetailShop {
@@ -24,6 +25,7 @@ export interface PendingRetailShop {
   shopType: string;
   hasBranches: boolean;
   regStatus: string;
+  infoRequest: InfoRequest | null;
   imageBase64?: string;
 }
 
@@ -37,6 +39,7 @@ export interface PendingBranchShop {
   mallName: string;
   retailShopId: number;
   retailShopName: string;
+  infoRequest: InfoRequest | null;
   imageBase64?: string;
 }
 
@@ -83,3 +86,74 @@ export interface UploadedDocument {
 }
 
 export type ShopKind = 'retail' | 'branch';
+
+// An admin account, as the super admin sees it in the Admins tab.
+export interface AdminAccount {
+  adminID: number;
+  username: string;
+  email: string;
+  active: boolean;
+  isSuperAdmin: boolean;
+  isTempPassword: boolean; // true until they replace the emailed temporary password
+  lastLoginAt: string | null;
+  createdAt: string | null;
+}
+
+export type ActivityAction =
+  | 'Approved'
+  | 'Rejected'
+  | 'RequestedInfo'
+  | 'AdminAdded'
+  | 'AdminDeactivated'
+  | 'AdminReactivated'
+  | 'AdminPasswordReset'
+  | 'AdminSignedOut'
+  | 'AdminEmailChanged';
+
+// One action taken in the Admin app (a registration decision or an admin-account change).
+export interface ActivityEntry {
+  id: number;
+  createdAt: string;
+  adminUsername: string;
+  action: ActivityAction;
+  targetType: 'RetailShop' | 'BranchShop' | 'Admin';
+  targetId: number;
+  targetName: string;
+  details: string | null;
+}
+
+// Details an admin can ask an applicant to correct through the emailed update link.
+// Email is deliberately not one of them (approval credentials are sent to it).
+export type RegistrationField =
+  | 'ShopName'
+  | 'Tellphone'
+  | 'ShopType'
+  | 'HasBranches'
+  | 'Image'
+  | 'Document';
+
+export const REGISTRATION_FIELDS: Record<ShopKind, { field: RegistrationField; label: string }[]> = {
+  retail: [
+    { field: 'ShopName', label: 'Shop name' },
+    { field: 'Tellphone', label: 'Phone number' },
+    { field: 'ShopType', label: 'Shop type' },
+    { field: 'HasBranches', label: 'Has branches' },
+    { field: 'Image', label: 'Shop image' },
+    { field: 'Document', label: 'CIPC document' },
+  ],
+  branch: [
+    { field: 'ShopName', label: 'Shop name' },
+    { field: 'Tellphone', label: 'Phone number' },
+    { field: 'Image', label: 'Shop image' },
+    { field: 'Document', label: 'Lease agreement' },
+  ],
+};
+
+// The latest "request more info" on a pending registration:
+// awaiting = link sent, applicant hasn't responded; updated = applicant submitted changes;
+// expired = link ran out unused.
+export interface InfoRequest {
+  status: 'awaiting' | 'updated' | 'expired';
+  requestedAt: string;
+  updatedAt: string | null;
+}

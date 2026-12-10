@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authAPI } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -12,24 +13,37 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 
-const changePasswordSchema = z.object({
-  email: z.string().min(1, 'Username is required'),
-  currPass: z.string().min(1, 'Current password is required'),
-  newPass: z
-    .string()
-    .min(8, 'New password must be at least 8 characters')
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
-      'Password must include uppercase, lowercase, number, and special character',
-    ),
-});
+const changePasswordSchema = z
+  .object({
+    email: z.string().min(1, 'Username is required'),
+    currPass: z.string().min(1, 'Current password is required'),
+    newPass: z
+      .string()
+      .min(8, 'New password must be at least 8 characters')
+      .regex(
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
+        'Password must include uppercase, lowercase, number, and special character',
+      ),
+    confirmPass: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((d) => d.newPass === d.confirmPass, {
+    message: "Passwords don't match",
+    path: ['confirmPass'],
+  })
+  .refine((d) => d.newPass !== d.currPass, {
+    message: 'New password must be different from the current one',
+    path: ['newPass'],
+  });
 
 type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
 
-export default function ChangePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
+export default function ChangePasswordForm() {
   const [showCurrPass, setShowCurrPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
-  const { user, token, login } = useAuth();
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const isTemp = !!user?.isTempPassword;
 
   const form = useForm<ChangePasswordFormData>({
     resolver: zodResolver(changePasswordSchema),
@@ -37,6 +51,7 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: () => vo
       email: user?.username || '',
       currPass: '',
       newPass: '',
+      confirmPass: '',
     },
   });
 
@@ -45,14 +60,12 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: () => vo
       const response = await authAPI.adminChangePassword(data.email, data.currPass, data.newPass);
 
       if (response.statusCode === 200) {
-        toast.success('Password updated successfully.');
-
-        if (user && token) {
-          login(token, { ...user, isTempPassword: false });
-        }
-
-        form.reset({ email: data.email, currPass: '', newPass: '' });
-        onSuccess?.();
+        // The API ends every session of this admin on a password change, so the current token
+        // is already dead. Sign out and go straight to login, instead of showing the dashboard
+        // until its first request fails.
+        toast.success('Password updated. Please sign in with your new password.');
+        router.replace('/login');
+        logout();
       } else {
         toast.error(response.message || 'Failed to update password.');
       }
@@ -82,13 +95,14 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: () => vo
         </div>
       </div>
       <div>
-        <Label htmlFor="currPass">Current Password</Label>
+        {/* A newly added or reset admin signs in with the emailed temporary password, so call it that. */}
+        <Label htmlFor="currPass">{isTemp ? 'Temporary Password' : 'Current Password'}</Label>
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
           <Input
             id="currPass"
             type={showCurrPass ? 'text' : 'password'}
-            placeholder="Enter current password"
+            placeholder={isTemp ? 'Enter the temporary password from your email' : 'Enter current password'}
             className="pl-10 pr-10"
             {...form.register('currPass')}
             aria-invalid={!!form.formState.errors.currPass}
@@ -133,6 +147,33 @@ export default function ChangePasswordForm({ onSuccess }: { onSuccess?: () => vo
         </div>
         {form.formState.errors.newPass && (
           <p className="text-red-500 text-xs mt-1">{form.formState.errors.newPass.message}</p>
+        )}
+      </div>
+      <div>
+        <Label htmlFor="confirmPass">Confirm New Password</Label>
+        <div className="relative">
+          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
+          <Input
+            id="confirmPass"
+            type={showConfirmPass ? 'text' : 'password'}
+            placeholder="Re-enter new password"
+            className="pl-10 pr-10"
+            {...form.register('confirmPass')}
+            aria-invalid={!!form.formState.errors.confirmPass}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="absolute right-0 top-0 h-full px-3"
+            onClick={() => setShowConfirmPass(!showConfirmPass)}
+            aria-label={showConfirmPass ? 'Hide password' : 'Show password'}
+          >
+            {showConfirmPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </Button>
+        </div>
+        {form.formState.errors.confirmPass && (
+          <p className="text-red-500 text-xs mt-1">{form.formState.errors.confirmPass.message}</p>
         )}
       </div>
       <Button

@@ -10,6 +10,10 @@ import {
   RetailShopRecord,
   UploadedDocument,
   ShopKind,
+  InfoRequest,
+  RegistrationField,
+  AdminAccount,
+  ActivityEntry,
 } from "./authTypes";
 
 interface MallListItemResponse {
@@ -116,8 +120,10 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 
 // Production API by default. For local development put NEXT_PUBLIC_API_URL=http://localhost:5150
 // in .env.local (gitignored), so a push can never ship a localhost URL.
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-// PROD: "https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net"
+// Keep the fallback: Vercel has no NEXT_PUBLIC_API_URL set, so without it every call goes to
+// the Vercel site itself and 404s.
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net';
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -172,6 +178,16 @@ api.interceptors.response.use(
   },
 );
 
+// The latest "request more info" on a pending registration, if any.
+function mapInfoRequest(dto: any): InfoRequest | null {
+  if (!dto?.infoRequestStatus) return null;
+  return {
+    status: dto.infoRequestStatus,
+    requestedAt: dto.infoRequestedAt,
+    updatedAt: dto.applicantUpdatedAt ?? null,
+  };
+}
+
 export const authAPI = {
   adminLogin: async (
     username: string,
@@ -216,6 +232,7 @@ export const authAPI = {
         shopType: s.dto.shopType || "",
         hasBranches: !!s.dto.hasBranches,
         regStatus: s.dto.regStatus || "Pending",
+        infoRequest: mapInfoRequest(s.dto),
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -238,6 +255,7 @@ export const authAPI = {
         mallName: s.dto.mallName || "",
         retailShopId: s.dto.rShop_ID,
         retailShopName: s.dto.retailShopName || "",
+        infoRequest: mapInfoRequest(s.dto),
         imageBase64: s.image,
       }));
     } catch (error: unknown) {
@@ -327,17 +345,19 @@ export const authAPI = {
     }
   },
 
-  // Emails the applicant; the registration stays Pending.
+  // Emails the applicant a single-use link (valid 7 days) to correct only `fields`;
+  // the registration stays Pending.
   requestMoreInfo: async (
     kind: ShopKind,
     id: number,
     message: string,
+    fields: RegistrationField[],
   ): Promise<AuthResponse> => {
     try {
       const params = kind === "retail" ? { r: id } : { b: id };
       const response = await api.put(
         "/api/Authentication/RequestMoreInfoRetailBranchShop",
-        { message },
+        { message, fields },
         { params },
       );
       return response.data;
@@ -348,6 +368,19 @@ export const authAPI = {
           "Failed to send request for more information",
         ),
       );
+    }
+  },
+  // Who approved / rejected / requested more info on one registration (any admin).
+  getRegistrationHistory: async (
+    kind: ShopKind,
+    id: number,
+  ): Promise<ActivityEntry[]> => {
+    try {
+      const params = kind === "retail" ? { r: id } : { b: id };
+      const response = await api.get("/api/AdminManagement/RegistrationHistory", { params });
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load the decision history"));
     }
   },
 };
@@ -378,6 +411,55 @@ export const mallAPI = {
       throw new Error(extractErrorMessage(error, "Failed to fetch malls"));
     }
   },
+
+};
+
+// Super admin only: the API refuses these for every other admin.
+async function adminAction(
+  call: () => Promise<{ data: AuthResponse }>,
+  fallback: string,
+): Promise<AuthResponse> {
+  try {
+    return (await call()).data;
+  } catch (error: unknown) {
+    throw new Error(extractErrorMessage(error, fallback));
+  }
+}
+
+export const adminAPI = {
+  getAdmins: async (): Promise<AdminAccount[]> => {
+    try {
+      return (await api.get("/api/AdminManagement/Admins")).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load admins"));
+    }
+  },
+
+  getActivity: async (skip = 0, take = 50): Promise<ActivityEntry[]> => {
+    try {
+      return (await api.get("/api/AdminManagement/Activity", { params: { skip, take } })).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load activity"));
+    }
+  },
+
+  addAdmin: (username: string, email: string) =>
+    adminAction(() => api.post("/api/AdminManagement/Admins", { username, email }), "Failed to add admin"),
+
+  deactivate: (id: number) =>
+    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Deactivate`), "Failed to deactivate admin"),
+
+  reactivate: (id: number) =>
+    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Reactivate`), "Failed to reactivate admin"),
+
+  resetPassword: (id: number) =>
+    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/ResetPassword`), "Failed to reset password"),
+
+  signOut: (id: number) =>
+    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/SignOut`), "Failed to sign admin out"),
+
+  updateEmail: (id: number, email: string) =>
+    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Email`, { email }), "Failed to change email"),
 };
 
 export const shopAPI = {

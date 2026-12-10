@@ -14,9 +14,12 @@ import {
 } from '@/components/ui/dialog';
 import { Check, X, MessageSquare, Store, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PendingRetailShop, PendingBranchShop, UploadedDocument } from '@/lib/authTypes';
+import { PendingRetailShop, PendingBranchShop, UploadedDocument, RegistrationField, ActivityEntry } from '@/lib/authTypes';
+import ActivityList from './ActivityList';
 import DocumentViewer from './DocumentViewer';
 import ReasonDialog from './ReasonDialog';
+import RequestInfoDialog from './RequestInfoDialog';
+import InfoRequestBadge, { formatDateTime } from './InfoRequestBadge';
 
 export type PendingEntry =
   | { kind: 'retail'; shop: PendingRetailShop }
@@ -27,7 +30,7 @@ type Action = 'approve' | 'reject' | 'info';
 interface ShopDetailDialogProps {
   entry: PendingEntry | null;
   onClose: () => void;
-  /** Called after approve/reject so the list can refresh (request-info leaves the shop pending). */
+  /** Called after approve/reject/request-info so the list can refresh. */
   onResolved: () => void;
 }
 
@@ -35,6 +38,7 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
   const [docs, setDocs] = useState<UploadedDocument[]>([]);
   const [docsLoading, setDocsLoading] = useState(false);
   const [docsError, setDocsError] = useState<string | null>(null);
+  const [history, setHistory] = useState<ActivityEntry[]>([]);
   const [busy, setBusy] = useState<Action | null>(null);
   const [textDialog, setTextDialog] = useState<'reject' | 'info' | null>(null);
 
@@ -44,6 +48,12 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
     setDocs([]);
     setDocsError(null);
     setDocsLoading(true);
+    setHistory([]);
+    // History is secondary: if it fails to load, the section just stays empty.
+    authAPI
+      .getRegistrationHistory(entry.kind, entry.shop.id)
+      .then((h) => !cancelled && setHistory(h))
+      .catch(() => {});
     authAPI
       .getShopRegistrationDocs(entry.kind, entry.shop.id)
       .then((d) => !cancelled && setDocs(d))
@@ -57,7 +67,7 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
   if (!entry) return null;
   const { kind, shop } = entry;
 
-  const run = async (action: Action, text?: string) => {
+  const run = async (action: Action, text?: string, fields?: RegistrationField[]) => {
     setBusy(action);
     try {
       const response =
@@ -69,7 +79,7 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
             ? kind === 'retail'
               ? await authAPI.rejectRetailShop(shop.id, text || undefined)
               : await authAPI.rejectBranch(shop.id, text || undefined)
-            : await authAPI.requestMoreInfo(kind, shop.id, text!);
+            : await authAPI.requestMoreInfo(kind, shop.id, text!, fields!);
 
       if (response.statusCode !== 200) {
         toast.error(response.message || 'Action failed.');
@@ -77,8 +87,10 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
       }
 
       if (action === 'info') {
-        toast.success(`Request for more information emailed to ${shop.email}. The registration stays pending.`);
+        toast.success(`Update link emailed to ${shop.email}. The registration stays pending.`);
         setTextDialog(null);
+        onResolved(); // refresh the "Waiting for applicant" badge
+        onClose();
         return;
       }
 
@@ -125,9 +137,25 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
               {shop.shopName}
               <Badge variant="outline" className="ml-1">{kind === 'retail' ? 'Retail Shop' : 'Branch Shop'}</Badge>
               <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{shop.regStatus}</Badge>
+              <InfoRequestBadge request={shop.infoRequest} />
             </DialogTitle>
             <DialogDescription>Review the registration details and uploaded document before deciding.</DialogDescription>
           </DialogHeader>
+
+          {shop.infoRequest && (
+            <p
+              className={`rounded-md px-3 py-2 text-sm ${
+                shop.infoRequest.status === 'updated' ? 'bg-green-50 text-green-800' : 'bg-gray-50 text-gray-700'
+              }`}
+            >
+              More information was requested on {formatDateTime(shop.infoRequest.requestedAt)}.{' '}
+              {shop.infoRequest.status === 'updated'
+                ? `The applicant updated their registration on ${formatDateTime(shop.infoRequest.updatedAt)}. The details and document below are the updated ones.`
+                : shop.infoRequest.status === 'awaiting'
+                  ? "The applicant hasn't responded yet."
+                  : 'The link expired without a response. You can send a new request.'}
+            </p>
+          )}
 
           <div className="grid gap-6 sm:grid-cols-[160px_1fr]">
             {shop.imageBase64 ? (
@@ -168,6 +196,13 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
               docs.map((d) => <DocumentViewer key={d.docId} doc={d} />)
             )}
           </div>
+
+          {history.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium text-gray-900">History</h3>
+              <ActivityList entries={history} hideTarget />
+            </div>
+          )}
 
           <DialogFooter className="gap-2 sm:gap-2">
             <Button
@@ -213,16 +248,13 @@ export default function ShopDetailDialog({ entry, onClose, onResolved }: ShopDet
         onCancel={() => setTextDialog(null)}
       />
 
-      <ReasonDialog
+      <RequestInfoDialog
         open={textDialog === 'info'}
-        title="Request more information"
-        description={`Email ${shop.email} asking for what's missing. The registration stays pending.`}
-        label="What's missing"
-        placeholder="e.g. Please send a clearer copy of your CIPC certificate."
-        confirmLabel="Send Request"
-        required
+        kind={kind}
+        shopName={shop.shopName}
+        email={shop.email}
         busy={busy === 'info'}
-        onConfirm={(text) => run('info', text)}
+        onConfirm={(text, fields) => run('info', text, fields)}
         onCancel={() => setTextDialog(null)}
       />
     </>

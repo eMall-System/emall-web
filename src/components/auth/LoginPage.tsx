@@ -66,6 +66,7 @@ export default function LoginPage() {
           type: 'Admin',
           username: response.username || data.username,
           isTempPassword: response.isTempPassword,
+          isSuperAdmin: !!response.isSuperAdmin,
         };
 
         login(response.token, userData);

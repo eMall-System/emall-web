@@ -1,24 +1,32 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { KeyRound, LogOut } from 'lucide-react';
+import ChangePasswordForm from '@/components/auth/ChangePasswordForm';
 
 // Shows what AdminLogin returns (adminID, username, email) - there is no
 // "get admin profile" endpoint, so this reads the stored session only.
 export default function ProfileSection() {
   const { user, logout } = useAuth();
-  const router = useRouter();
+  const [changingPassword, setChangingPassword] = useState(false);
 
   if (!user) return null;
 
   const fields = [
     { label: 'Username', value: user.username },
     { label: 'Email', value: user.email || 'N/A' },
-    { label: 'Role', value: user.type || 'Admin' },
+    { label: 'Role', value: user.isSuperAdmin ? 'Super admin' : 'Admin' },
     { label: 'Admin ID', value: String(user.id) },
   ];
 
@@ -46,7 +54,7 @@ export default function ProfileSection() {
           </dl>
 
           <div className="flex flex-wrap gap-2 pt-6">
-            <Button variant="outline" onClick={() => router.push('/change-password')} className="flex items-center">
+            <Button variant="outline" onClick={() => setChangingPassword(true)} className="flex items-center">
               <KeyRound className="mr-2 h-4 w-4" />
               Change Password
             </Button>
@@ -57,6 +65,18 @@ export default function ProfileSection() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Same form as the forced /change-password page, over the profile instead of a new page.
+          On success it signs out and goes to login (the API ends all sessions on a password change). */}
+      <Dialog open={changingPassword} onOpenChange={setChangingPassword}>
+        <DialogContent className="max-w-md bg-white" overlayClassName="bg-black/40 backdrop-blur-[1px]">
+          <DialogHeader>
+            <DialogTitle className="text-gray-900">Change Password</DialogTitle>
+            <DialogDescription>You&apos;ll be signed out everywhere and asked to sign in with the new password.</DialogDescription>
+          </DialogHeader>
+          <ChangePasswordForm />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
