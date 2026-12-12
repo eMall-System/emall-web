@@ -108,7 +108,9 @@ export type ActivityAction =
   | 'AdminReactivated'
   | 'AdminPasswordReset'
   | 'AdminSignedOut'
-  | 'AdminEmailChanged';
+  | 'AdminEmailChanged'
+  | 'UserDeactivated'
+  | 'UserReactivated';
 
 // One action taken in the Admin app (a registration decision or an admin-account change).
 export interface ActivityEntry {
@@ -116,7 +118,7 @@ export interface ActivityEntry {
   createdAt: string;
   adminUsername: string;
   action: ActivityAction;
-  targetType: 'RetailShop' | 'BranchShop' | 'Deliverer' | 'Admin';
+  targetType: 'RetailShop' | 'BranchShop' | 'Deliverer' | 'Customer' | 'Packager' | 'Admin';
   targetId: number;
   targetName: string;
   details: string | null;
@@ -140,6 +142,29 @@ export interface DelivererApplication {
   accountCreated: string;
   docTypes: string[]; // e.g. "ID", "Licence", "Ownership", "Car Image"
   missingDocs: string[]; // required docs not uploaded yet; approval is refused while any are missing
+}
+
+export type AppUserType = 'Customer' | 'Deliverer' | 'Packager';
+export type UserTypeFilter = 'all' | 'customer' | 'deliverer' | 'packager';
+export type UserStatusFilter = 'all' | 'active' | 'deactivated';
+
+// An app account as the Users tab lists it (GET /api/UserDirectory/Users).
+export interface UserListItem {
+  userID: number;
+  fullNames: string;
+  email: string;
+  phone: string;
+  type: AppUserType;
+  active: boolean;
+  accountCreated: string;
+  delivererStatus: 'not-submitted' | DelivererStatus | null; // deliverers only
+  branchName: string | null; // packagers only
+  packagerUsername: string | null; // packagers only
+}
+
+export interface UserListPage {
+  items: UserListItem[];
+  total: number; // all matches, not just this page
 }
 
 // Details an admin can ask an applicant to correct through the emailed update link.
