@@ -167,6 +167,28 @@ export interface UserListPage {
   total: number; // all matches, not just this page
 }
 
+// Platform-wide counts for the Dashboard tab (GET /api/AdminOverview/Summary). No money figures yet.
+export interface AdminOverview {
+  pendingRetailShops: number;
+  pendingBranchShops: number;
+  awaitingApplicant: number; // pending shops whose Request More Info link is still open
+  pendingDeliverers: number;
+  pendingDeliverersMissingDocs: number;
+  malls: number;
+  retailShops: number;
+  branchShops: number;
+  customers: number;
+  newCustomersLast7Days: number;
+  deliverers: number; // approved, active account
+  deliverersAvailable: number;
+  packagers: number;
+  ordersToday: number; // since midnight SA time
+  ordersLast7Days: number;
+  ordersBeingPacked: number;
+  ordersAwaitingCollection: number;
+  generatedAt: string;
+}
+
 // Details an admin can ask an applicant to correct through the emailed update link.
 // Email is deliberately not one of them (approval credentials are sent to it).
 export type RegistrationField =

@@ -14,6 +14,7 @@ import {
   DelivererApplication,
   DelivererFilter,
   UserListPage,
+  AdminOverview,
   UserTypeFilter,
   UserStatusFilter,
   RegistrationField,
@@ -462,6 +463,16 @@ export const delivererAPI = {
   // Final: a rejected deliverer can't reapply. The reason is emailed to them.
   reject: (id: number, reason: string) =>
     adminAction(() => api.put(`/api/DelivererReview/${id}/Reject`, { reason }), "Failed to reject deliverer"),
+};
+
+export const overviewAPI = {
+  getSummary: async (): Promise<AdminOverview> => {
+    try {
+      return (await api.get("/api/AdminOverview/Summary")).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load the dashboard"));
+    }
+  },
 };
 
 // App accounts (customers, deliverers, packagers). Packagers are view-only: their branch controls them.
