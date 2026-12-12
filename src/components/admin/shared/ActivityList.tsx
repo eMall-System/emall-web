@@ -11,6 +11,8 @@ const VERBS: Record<ActivityEntry['action'], string> = {
   AdminPasswordReset: 'reset the password of admin',
   AdminSignedOut: 'signed out admin',
   AdminEmailChanged: 'changed the email of admin',
+  UserDeactivated: 'deactivated the account of',
+  UserReactivated: 'reactivated the account of',
 };
 
 const DOT: Record<ActivityEntry['action'], string> = {
@@ -23,12 +25,16 @@ const DOT: Record<ActivityEntry['action'], string> = {
   AdminPasswordReset: 'bg-amber-400',
   AdminSignedOut: 'bg-amber-400',
   AdminEmailChanged: 'bg-gray-400',
+  UserDeactivated: 'bg-red-400',
+  UserReactivated: 'bg-green-400',
 };
 
 const TARGET_LABELS: Record<Exclude<ActivityEntry['targetType'], 'Admin'>, string> = {
   RetailShop: 'retail shop',
   BranchShop: 'branch',
   Deliverer: 'deliverer',
+  Customer: 'customer',
+  Packager: 'packager',
 };
 
 interface ActivityListProps {

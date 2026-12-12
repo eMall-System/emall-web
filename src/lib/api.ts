@@ -13,6 +13,9 @@ import {
   InfoRequest,
   DelivererApplication,
   DelivererFilter,
+  UserListPage,
+  UserTypeFilter,
+  UserStatusFilter,
   RegistrationField,
   AdminAccount,
   ActivityEntry,
@@ -459,6 +462,39 @@ export const delivererAPI = {
   // Final: a rejected deliverer can't reapply. The reason is emailed to them.
   reject: (id: number, reason: string) =>
     adminAction(() => api.put(`/api/DelivererReview/${id}/Reject`, { reason }), "Failed to reject deliverer"),
+};
+
+// App accounts (customers, deliverers, packagers). Packagers are view-only: their branch controls them.
+export const userAPI = {
+  getUsers: async (
+    type: UserTypeFilter,
+    status: UserStatusFilter,
+    q: string,
+    skip = 0,
+    take = 50,
+  ): Promise<UserListPage> => {
+    try {
+      const params = { type, status, q: q.trim() || undefined, skip, take };
+      return (await api.get("/api/UserDirectory/Users", { params })).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load users"));
+    }
+  },
+
+  getHistory: async (id: number): Promise<ActivityEntry[]> => {
+    try {
+      return (await api.get(`/api/UserDirectory/Users/${id}/History`)).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load the account history"));
+    }
+  },
+
+  // Signs them out everywhere; the reason is emailed to them.
+  deactivate: (id: number, reason: string) =>
+    adminAction(() => api.put(`/api/UserDirectory/Users/${id}/Deactivate`, { reason }), "Failed to deactivate account"),
+
+  reactivate: (id: number) =>
+    adminAction(() => api.put(`/api/UserDirectory/Users/${id}/Reactivate`), "Failed to reactivate account"),
 };
 
 export const adminAPI = {
