@@ -42,7 +42,7 @@ const tabs = [
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
   // Approvals is the landing tab while Dashboard is still a placeholder.
-  const [activeTab, setActiveTab] = useState<TabType>('approvals');
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   if (!user || !user.id) {
@@ -151,7 +151,7 @@ export default function AdminDashboard() {
       )}
 
       <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-        {activeTab === 'dashboard' && <DashboardSection />}
+        {activeTab === 'dashboard' && <DashboardSection onNavigate={setActiveTab} />}
         {activeTab === 'approvals' && <ApprovalsSection />}
         {activeTab === 'shops' && <ShopsMallsSection />}
         {activeTab === 'deliverers' && <DeliverersSection />}
