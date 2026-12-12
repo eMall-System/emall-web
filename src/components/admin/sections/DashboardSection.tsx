@@ -188,10 +188,13 @@ export default function DashboardSection({ onNavigate }: DashboardSectionProps) 
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-medium text-gray-900">Orders</h2>
+            <div>
+              <h2 className="text-lg font-medium text-gray-900">Orders</h2>
+              <p className="text-sm text-gray-500">Paid orders only. Unpaid ones are under Reports.</p>
+            </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Stat label="Today" value={data.ordersToday} />
-              <Stat label="Last 7 days" value={data.ordersLast7Days} />
+              <Stat label="Paid today" value={data.ordersToday} />
+              <Stat label="Paid in the last 7 days" value={data.ordersLast7Days} />
               <Stat label="Being packed" value={data.ordersBeingPacked} />
               <Stat label="Waiting for collection" value={data.ordersAwaitingCollection} />
             </div>

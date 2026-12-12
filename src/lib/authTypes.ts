@@ -189,6 +189,39 @@ export interface AdminOverview {
   generatedAt: string;
 }
 
+export type ReportPeriod = '7d' | '30d' | '90d' | '12m';
+
+export interface SalesRanking {
+  id: number;
+  name: string;
+  mallName: string | null; // shops only
+  orders: number;
+  value: number;
+}
+
+// Platform reports (GET /api/AdminReports/Summary). Sales count PayFast-confirmed paid orders only.
+export interface AdminReport {
+  period: ReportPeriod;
+  from: string;
+  to: string;
+  bucket: 'day' | 'week' | 'month';
+  sales: {
+    paidOrders: number;
+    paidValue: number;
+    averageOrderValue: number;
+    series: { start: string; orders: number; value: number }[]; // start = SA date yyyy-MM-dd
+  };
+  topMalls: SalesRanking[];
+  topShops: SalesRanking[];
+  unpaid: { orders: number; value: number };
+  growth: {
+    newCustomers: number;
+    approvedRetailShops: number; // from the decision history (since 9 Dec 2026)
+    approvedBranchShops: number;
+    approvedDeliverers: number;
+  };
+}
+
 // Details an admin can ask an applicant to correct through the emailed update link.
 // Email is deliberately not one of them (approval credentials are sent to it).
 export type RegistrationField =
