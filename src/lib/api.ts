@@ -15,6 +15,8 @@ import {
   DelivererFilter,
   UserListPage,
   AdminOverview,
+  AdminReport,
+  ReportPeriod,
   UserTypeFilter,
   UserStatusFilter,
   RegistrationField,
@@ -471,6 +473,16 @@ export const overviewAPI = {
       return (await api.get("/api/AdminOverview/Summary")).data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, "Failed to load the dashboard"));
+    }
+  },
+};
+
+export const reportsAPI = {
+  getSummary: async (period: ReportPeriod): Promise<AdminReport> => {
+    try {
+      return (await api.get("/api/AdminReports/Summary", { params: { period } })).data;
+    } catch (error: unknown) {
+      throw new Error(extractErrorMessage(error, "Failed to load reports"));
     }
   },
 };
