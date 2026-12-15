@@ -131,7 +131,8 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 // Keep the fallback: Vercel has no NEXT_PUBLIC_API_URL set, so without it every call goes to
 // the Vercel site itself and 404s.
 const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net';
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://emall-h0cja4cpepgkhpcc.southafricanorth-01.azurewebsites.net";
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -385,10 +386,15 @@ export const authAPI = {
   ): Promise<ActivityEntry[]> => {
     try {
       const params = kind === "retail" ? { r: id } : { b: id };
-      const response = await api.get("/api/AdminManagement/RegistrationHistory", { params });
+      const response = await api.get(
+        "/api/AdminManagement/RegistrationHistory",
+        { params },
+      );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, "Failed to load the decision history"));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load the decision history"),
+      );
     }
   },
 };
@@ -419,7 +425,6 @@ export const mallAPI = {
       throw new Error(extractErrorMessage(error, "Failed to fetch malls"));
     }
   },
-
 };
 
 // Super admin only: the API refuses these for every other admin.
@@ -435,11 +440,19 @@ async function adminAction(
 }
 
 export const delivererAPI = {
-  getApplications: async (status: DelivererFilter): Promise<DelivererApplication[]> => {
+  getApplications: async (
+    status: DelivererFilter,
+  ): Promise<DelivererApplication[]> => {
     try {
-      return (await api.get("/api/DelivererReview/Applications", { params: { status } })).data;
+      return (
+        await api.get("/api/DelivererReview/Applications", {
+          params: { status },
+        })
+      ).data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, "Failed to load deliverer applications"));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load deliverer applications"),
+      );
     }
   },
 
@@ -453,18 +466,30 @@ export const delivererAPI = {
 
   getHistory: async (id: number): Promise<ActivityEntry[]> => {
     try {
-      return (await api.get("/api/AdminManagement/RegistrationHistory", { params: { d: id } })).data;
+      return (
+        await api.get("/api/AdminManagement/RegistrationHistory", {
+          params: { d: id },
+        })
+      ).data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, "Failed to load the decision history"));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load the decision history"),
+      );
     }
   },
 
   approve: (id: number) =>
-    adminAction(() => api.put(`/api/DelivererReview/${id}/Approve`), "Failed to approve deliverer"),
+    adminAction(
+      () => api.put(`/api/DelivererReview/${id}/Approve`),
+      "Failed to approve deliverer",
+    ),
 
   // Final: a rejected deliverer can't reapply. The reason is emailed to them.
   reject: (id: number, reason: string) =>
-    adminAction(() => api.put(`/api/DelivererReview/${id}/Reject`, { reason }), "Failed to reject deliverer"),
+    adminAction(
+      () => api.put(`/api/DelivererReview/${id}/Reject`, { reason }),
+      "Failed to reject deliverer",
+    ),
 };
 
 export const overviewAPI = {
@@ -472,7 +497,9 @@ export const overviewAPI = {
     try {
       return (await api.get("/api/AdminOverview/Summary")).data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, "Failed to load the dashboard"));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load the dashboard"),
+      );
     }
   },
 };
@@ -480,7 +507,9 @@ export const overviewAPI = {
 export const reportsAPI = {
   getSummary: async (period: ReportPeriod): Promise<AdminReport> => {
     try {
-      return (await api.get("/api/AdminReports/Summary", { params: { period } })).data;
+      return (
+        await api.get("/api/AdminReports/Summary", { params: { period } })
+      ).data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, "Failed to load reports"));
     }
@@ -508,16 +537,24 @@ export const userAPI = {
     try {
       return (await api.get(`/api/UserDirectory/Users/${id}/History`)).data;
     } catch (error: unknown) {
-      throw new Error(extractErrorMessage(error, "Failed to load the account history"));
+      throw new Error(
+        extractErrorMessage(error, "Failed to load the account history"),
+      );
     }
   },
 
   // Signs them out everywhere; the reason is emailed to them.
   deactivate: (id: number, reason: string) =>
-    adminAction(() => api.put(`/api/UserDirectory/Users/${id}/Deactivate`, { reason }), "Failed to deactivate account"),
+    adminAction(
+      () => api.put(`/api/UserDirectory/Users/${id}/Deactivate`, { reason }),
+      "Failed to deactivate account",
+    ),
 
   reactivate: (id: number) =>
-    adminAction(() => api.put(`/api/UserDirectory/Users/${id}/Reactivate`), "Failed to reactivate account"),
+    adminAction(
+      () => api.put(`/api/UserDirectory/Users/${id}/Reactivate`),
+      "Failed to reactivate account",
+    ),
 };
 
 export const adminAPI = {
@@ -531,29 +568,51 @@ export const adminAPI = {
 
   getActivity: async (skip = 0, take = 50): Promise<ActivityEntry[]> => {
     try {
-      return (await api.get("/api/AdminManagement/Activity", { params: { skip, take } })).data;
+      return (
+        await api.get("/api/AdminManagement/Activity", {
+          params: { skip, take },
+        })
+      ).data;
     } catch (error: unknown) {
       throw new Error(extractErrorMessage(error, "Failed to load activity"));
     }
   },
 
   addAdmin: (username: string, email: string) =>
-    adminAction(() => api.post("/api/AdminManagement/Admins", { username, email }), "Failed to add admin"),
+    adminAction(
+      () => api.post("/api/AdminManagement/Admins", { username, email }),
+      "Failed to add admin",
+    ),
 
   deactivate: (id: number) =>
-    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Deactivate`), "Failed to deactivate admin"),
+    adminAction(
+      () => api.put(`/api/AdminManagement/Admins/${id}/Deactivate`),
+      "Failed to deactivate admin",
+    ),
 
   reactivate: (id: number) =>
-    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Reactivate`), "Failed to reactivate admin"),
+    adminAction(
+      () => api.put(`/api/AdminManagement/Admins/${id}/Reactivate`),
+      "Failed to reactivate admin",
+    ),
 
   resetPassword: (id: number) =>
-    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/ResetPassword`), "Failed to reset password"),
+    adminAction(
+      () => api.put(`/api/AdminManagement/Admins/${id}/ResetPassword`),
+      "Failed to reset password",
+    ),
 
   signOut: (id: number) =>
-    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/SignOut`), "Failed to sign admin out"),
+    adminAction(
+      () => api.put(`/api/AdminManagement/Admins/${id}/SignOut`),
+      "Failed to sign admin out",
+    ),
 
   updateEmail: (id: number, email: string) =>
-    adminAction(() => api.put(`/api/AdminManagement/Admins/${id}/Email`, { email }), "Failed to change email"),
+    adminAction(
+      () => api.put(`/api/AdminManagement/Admins/${id}/Email`, { email }),
+      "Failed to change email",
+    ),
 };
 
 export const shopAPI = {

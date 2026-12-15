@@ -12,6 +12,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  Search,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -45,9 +46,20 @@ import { mallAPI, shopAPI } from "@/lib/api";
 interface RetailDirectoryCard extends RetailShopRecord {
   branchCount: number;
   mallCount: number;
+  mallIds: number[];
 }
 
 export default function ShopsMallsSection() {
+  const [activeDirectory, setActiveDirectory] = useState<"malls" | "retailers">(
+    "malls",
+  );
+  const [mallSearch, setMallSearch] = useState("");
+  const [mallShopFilter, setMallShopFilter] = useState<
+    "all" | "with-shops" | "without-shops"
+  >("all");
+  const [retailerSearch, setRetailerSearch] = useState("");
+  const [retailerCategoryFilter, setRetailerCategoryFilter] = useState("all");
+  const [retailerMallFilter, setRetailerMallFilter] = useState("all");
   const [malls, setMalls] = useState<MallRecord[]>([]);
   const [isLoadingMalls, setIsLoadingMalls] = useState(true);
   const [mallLoadError, setMallLoadError] = useState<string | null>(null);
@@ -189,6 +201,7 @@ export default function ShopsMallsSection() {
                 shopType: details?.shopType || "",
                 branchCount: retailer.branchIds.size,
                 mallCount: retailer.mallIds.size,
+                mallIds: Array.from(retailer.mallIds),
               };
             }),
           );
@@ -331,6 +344,48 @@ export default function ShopsMallsSection() {
       : undefined) ||
     branchMallLocations[branch.id]?.mallName ||
     "Mall not provided";
+
+  const normalizedMallSearch = mallSearch.trim().toLowerCase();
+  const filteredMalls = malls.filter((mall) => {
+    const matchesSearch = [
+      mall.name,
+      mall.address,
+      mall.email,
+      mall.contacts,
+    ].some((value) => value.toLowerCase().includes(normalizedMallSearch));
+    const shopCount = getMallShopCount(mall);
+    const matchesShopCount =
+      mallShopFilter === "all" ||
+      (mallShopFilter === "with-shops" && shopCount > 0) ||
+      (mallShopFilter === "without-shops" && shopCount === 0);
+
+    return matchesSearch && matchesShopCount;
+  });
+
+  const normalizedRetailerSearch = retailerSearch.trim().toLowerCase();
+  const filteredRetailers = retailDirectory.filter((retailer) => {
+    const matchesSearch = [
+      retailer.name,
+      retailer.email,
+      retailer.phone,
+      retailer.shopType,
+    ].some((value) => value.toLowerCase().includes(normalizedRetailerSearch));
+    const matchesCategory =
+      retailerCategoryFilter === "all" ||
+      retailer.shopType.trim() === retailerCategoryFilter;
+    const matchesMall =
+      retailerMallFilter === "all" ||
+      retailer.mallIds.includes(Number(retailerMallFilter));
+
+    return matchesSearch && matchesCategory && matchesMall;
+  });
+  const retailerCategories = Array.from(
+    new Set(
+      retailDirectory
+        .map((retailer) => retailer.shopType.trim())
+        .filter(Boolean),
+    ),
+  ).sort((first, second) => first.localeCompare(second));
 
   const handleAddMall = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -655,11 +710,85 @@ export default function ShopsMallsSection() {
             />
             <span className="hidden sm:inline">Refresh</span>
           </Button>
-          <Button onClick={() => setDialogOpen(true)} className="shrink-0">
-            <Plus className="h-4 w-4" />
-            Add mall
-          </Button>
+          {activeDirectory === "malls" && (
+            <Button onClick={() => setDialogOpen(true)} className="shrink-0">
+              <Plus className="h-4 w-4" />
+              Add mall
+            </Button>
+          )}
         </div>
+      </div>
+
+      <div
+        className="inline-flex w-full rounded-lg border border-gray-200 bg-gray-100 p-1 sm:w-auto"
+        role="group"
+        aria-label="Choose directory"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveDirectory("malls")}
+          aria-pressed={activeDirectory === "malls"}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 sm:flex-none ${
+            activeDirectory === "malls"
+              ? "bg-white text-gray-900 shadow-sm"
+              : "text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          <Building2 className="h-4 w-4" />
+          Malls
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+            {malls.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveDirectory("retailers")}
+          aria-pressed={activeDirectory === "retailers"}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 sm:flex-none ${
+            activeDirectory === "retailers"
+              ? "bg-white text-gray-900 shadow-sm"
+              : "text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          <Store className="h-4 w-4" />
+          Retailers
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+            {retailDirectory.length}
+          </span>
+        </button>
+      </div>
+
+      {activeDirectory === "malls" ? (
+      <section aria-label="Mall directory" className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Input
+            type="search"
+            value={mallSearch}
+            onChange={(event) => setMallSearch(event.target.value)}
+            placeholder="Search malls by name, address, email or phone"
+            aria-label="Search malls"
+            className="bg-white pl-9"
+          />
+        </div>
+        <select
+          value={mallShopFilter}
+          onChange={(event) => {
+            const value = event.target.value;
+            setMallShopFilter(
+              value === "with-shops" || value === "without-shops"
+                ? value
+                : "all",
+            );
+          }}
+          aria-label="Filter malls by retailer stores"
+          className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm text-gray-700 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+        >
+          <option value="all">All malls</option>
+          <option value="with-shops">Malls with stores</option>
+          <option value="without-shops">Malls without stores</option>
+        </select>
       </div>
 
       <Card className="overflow-hidden border border-gray-200 bg-white shadow-sm">
@@ -698,9 +827,27 @@ export default function ShopsMallsSection() {
               No malls yet. Use “Add mall” to create the first one.
             </p>
           </div>
+        ) : filteredMalls.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-gray-300" />
+            <p className="mt-3 text-sm text-gray-600">
+              No malls match these filters.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMallSearch("");
+                setMallShopFilter("all");
+              }}
+              className="mt-4"
+            >
+              Clear filters
+            </Button>
+          </div>
         ) : (
           <div className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            {malls.map((mall) => {
+            {filteredMalls.map((mall) => {
               const imageSrc = mall.imageBase64
                 ? mall.imageBase64.startsWith("data:")
                   ? mall.imageBase64
@@ -780,6 +927,48 @@ export default function ShopsMallsSection() {
           </div>
         )}
       </Card>
+      </section>
+      ) : (
+      <section aria-label="Retailer directory" className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(160px,220px)_minmax(160px,220px)]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Input
+            type="search"
+            value={retailerSearch}
+            onChange={(event) => setRetailerSearch(event.target.value)}
+            placeholder="Search retailers by name or contact"
+            aria-label="Search retailers"
+            className="bg-white pl-9"
+          />
+        </div>
+        <select
+          value={retailerCategoryFilter}
+          onChange={(event) => setRetailerCategoryFilter(event.target.value)}
+          aria-label="Filter retailers by category"
+          className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm text-gray-700 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+        >
+          <option value="all">All categories</option>
+          {retailerCategories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
+        <select
+          value={retailerMallFilter}
+          onChange={(event) => setRetailerMallFilter(event.target.value)}
+          aria-label="Filter retailers by mall"
+          className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm text-gray-700 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-green-700"
+        >
+          <option value="all">All malls</option>
+          {malls.map((mall) => (
+            <option key={mall.id} value={mall.id}>
+              {mall.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <Card className="overflow-hidden border border-gray-200 bg-white shadow-sm">
         <div className="flex items-start gap-4 border-b border-gray-100 px-5 py-4">
@@ -817,9 +1006,28 @@ export default function ShopsMallsSection() {
               No retailers with mall stores were found.
             </p>
           </div>
+        ) : filteredRetailers.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Search className="mx-auto h-8 w-8 text-gray-300" />
+            <p className="mt-3 text-sm text-gray-600">
+              No retailers match these filters.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setRetailerSearch("");
+                setRetailerCategoryFilter("all");
+                setRetailerMallFilter("all");
+              }}
+              className="mt-4"
+            >
+              Clear filters
+            </Button>
+          </div>
         ) : (
           <div className="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            {retailDirectory.map((retailShop) => (
+            {filteredRetailers.map((retailShop) => (
               <Card
                 key={retailShop.id}
                 className="flex h-full flex-col overflow-hidden border-gray-200 bg-white shadow-sm"
@@ -910,6 +1118,8 @@ export default function ShopsMallsSection() {
           </div>
         )}
       </Card>
+      </section>
+      )}
 
       <Dialog
         open={dialogOpen}
